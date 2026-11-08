@@ -1,6 +1,3 @@
-using Xxsm.Core.Diagnostics;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Characters;
 
 /// <summary>What one Character Manager edit did; failures are thrown, not reported here.</summary>

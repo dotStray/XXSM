@@ -1,6 +1,3 @@
-using System.Text.Json.Serialization;
-using Xxsm.Packs.Downloads;
-
 namespace Xxsm.Packs.Serialization;
 
 /// <summary>The source-generated context for the download list.</summary>

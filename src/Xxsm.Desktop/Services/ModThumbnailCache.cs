@@ -1,6 +1,3 @@
-using Serilog;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Desktop.Services;
 
 /// <summary>Mods' pictures small, for tiles: a profile's mods and the mod picker.</summary>
@@ -21,8 +18,6 @@ public sealed class ModThumbnailCache(IModPreviewSource source, ILogger logger) 
 
     /// <summary>How many released thumbnails stay decoded, so reopening a profile is instant.</summary>
     internal const int IdleCapacity = 64;
-
-    private readonly IModPreviewSource _source = source;
     private readonly LeasedBitmapCache _cache = new LeasedBitmapCache(logger.ForContext<ModThumbnailCache>(), DecodeWidthPixels, IdleCapacity);
 
     /// <inheritdoc />
@@ -32,7 +27,7 @@ public sealed class ModThumbnailCache(IModPreviewSource source, ILogger logger) 
 
         return _cache.AcquireAsync(
             ModPreviewCache.Key(installed),
-            ct => _source.OpenAsync(installed.Path, installed.Config, ct),
+            ct => source.OpenAsync(installed.Path, installed.Config, ct),
             installed.DisplayName,
             cancellationToken);
     }

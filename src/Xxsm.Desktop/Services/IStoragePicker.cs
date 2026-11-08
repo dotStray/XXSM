@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 
 namespace Xxsm.Desktop.Services;
@@ -35,7 +34,6 @@ public interface IStoragePicker
 /// <summary>The real picker, over Avalonia's storage provider.</summary>
 public sealed class StorageProviderPicker(Func<TopLevel?> topLevel) : IStoragePicker
 {
-    private readonly Func<TopLevel?> _topLevel = topLevel;
 
     /// <inheritdoc />
     public async Task<string?> PickFolderAsync(
@@ -43,7 +41,7 @@ public sealed class StorageProviderPicker(Func<TopLevel?> topLevel) : IStoragePi
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (_topLevel() is not { } window)
+        if (topLevel() is not { } window)
         {
             return null;
         }
@@ -74,20 +72,17 @@ public sealed class StorageProviderPicker(Func<TopLevel?> topLevel) : IStoragePi
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (_topLevel() is not { } window)
+        if (topLevel() is not { } window)
         {
             return null;
         }
 
         var types = new List<FilePickerFileType>();
 
-        foreach (var filter in filters ?? [])
+        CollectionItems.Append(types, filters ?? [], filter => new FilePickerFileType(filter.Name)
         {
-            types.Add(new FilePickerFileType(filter.Name)
-            {
-                Patterns = [.. filter.Extensions.Select(extension => "*" + extension)],
-            });
-        }
+            Patterns = [.. filter.Extensions.Select(extension => "*" + extension)],
+        });
 
         types.Add(FilePickerFileTypes.All);
 

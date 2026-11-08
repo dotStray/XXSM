@@ -12,7 +12,7 @@
 
       <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
         <TextBlock Classes="subheading" Text="{DynamicResource Text.Randomiser_Heading}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{DynamicResource Text.Randomiser_Body}" />
+        <TextBlock Classes="muted" Text="{DynamicResource Text.Randomiser_Body}" />
       </StackPanel>
 
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,12,0,0">
@@ -28,7 +28,7 @@
       </Grid>
 
       <Panel>
-        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasRows}"
+        <TextBlock Classes="muted" IsVisible="{Binding !HasRows}"
                    Text="{DynamicResource Text.Randomiser_None}" />
 
         <ScrollViewer IsVisible="{Binding HasRows}">
@@ -40,10 +40,10 @@
                             IsChecked="{Binding IsSelected}"
                             AutomationProperties.Name="{Binding CharacterName}" />
                   <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Classes="muted" FontSize="12" Text="{Binding CharacterName}" />
+                    <TextBlock Classes="muted hint" Text="{Binding CharacterName}" />
                     <TextBlock Foreground="{DynamicResource XxsmTextBrush}" TextTrimming="CharacterEllipsis"
                                Text="{Binding ChosenName}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding Detail}" />
+                    <TextBlock Classes="muted caption" Text="{Binding Detail}" />
                   </StackPanel>
                   <Button Grid.Column="2" VerticalAlignment="Center"
                           IsVisible="{Binding CanChooseAgain}"

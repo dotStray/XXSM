@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Styling;
-using Xxsm.Core.Settings;
 
 namespace Xxsm.Desktop.Services;
 
@@ -14,11 +12,10 @@ public interface IThemeApplier
 /// <summary>The real theme applier; the system theme is no override at all.</summary>
 public sealed class ThemeApplier(Application application) : IThemeApplier
 {
-    private readonly Application _application = application;
 
     /// <inheritdoc />
     public void Apply(AppTheme theme) =>
-        _application.RequestedThemeVariant = theme switch
+        application.RequestedThemeVariant = theme switch
         {
             AppTheme.Light => ThemeVariant.Light,
             AppTheme.Dark => ThemeVariant.Dark,

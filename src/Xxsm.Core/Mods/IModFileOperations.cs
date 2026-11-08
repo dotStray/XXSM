@@ -1,5 +1,3 @@
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>Every change XXSM makes to mod folders: never overwriting, deleting or clashing by case.</summary>

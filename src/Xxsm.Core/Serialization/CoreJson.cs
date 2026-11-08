@@ -1,8 +1,5 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Xxsm.Core.GameBanana;
 using Xxsm.Core.Hashes;
-using Xxsm.Core.Mods;
 using Xxsm.Core.Profiles;
 using Xxsm.Core.Settings;
 

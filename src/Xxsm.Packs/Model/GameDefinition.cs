@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Packs.Model;
 
 /// <summary><c>game.json</c>: the game's identity and the attribute schema the filter chips are built from.</summary>

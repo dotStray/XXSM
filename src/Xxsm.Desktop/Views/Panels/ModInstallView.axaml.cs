@@ -1,12 +1,3 @@
-using System.ComponentModel;
-using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Xxsm.Desktop.Services;
-using Xxsm.Desktop.ViewModels;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>The mod installer's confirm step, shared by the character grid and the character detail view.</summary>

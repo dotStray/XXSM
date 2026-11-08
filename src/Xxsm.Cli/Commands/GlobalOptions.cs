@@ -1,5 +1,3 @@
-using System.CommandLine;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary>Options every command understands.</summary>

@@ -1,7 +1,3 @@
-using System.Globalization;
-using Serilog;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>The default <see cref="IModPreviewEditor"/>.</summary>
@@ -12,10 +8,6 @@ public sealed class ModPreviewEditor(
     ILogger logger) : IModPreviewEditor
 {
     private const string StoredPrefix = "preview-";
-
-    private readonly IModConfigStore _configs = configs;
-    private readonly ITrashService _trash = trash;
-    private readonly TimeProvider _time = time;
     private readonly ILogger _logger = logger.ForContext<ModPreviewEditor>();
 
     /// <inheritdoc />
@@ -35,10 +27,10 @@ public sealed class ModPreviewEditor(
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var previous = await _configs.ReadAsync(mod, cancellationToken).ConfigureAwait(false);
+        var previous = await configs.ReadAsync(mod, cancellationToken).ConfigureAwait(false);
 
         var directory = Path.Combine(mod, ModConfigSchema.DirectoryName);
-        var stem = StoredPrefix + _time.GetUtcNow().ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture);
+        var stem = StoredPrefix + time.GetUtcNow().ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture);
         string destination;
 
         try
@@ -55,7 +47,7 @@ public sealed class ModPreviewEditor(
 
         try
         {
-            await _configs
+            await configs
                 .UpdateAsync(
                     mod,
                     config => config with { ImagePath = relative, NoImage = false },
@@ -88,7 +80,7 @@ public sealed class ModPreviewEditor(
             throw new ModOperationException($"There is no mod folder at '{PathDisplay.Show(modFolder)}' to remove a picture from.", modFolder);
         }
 
-        var previous = await _configs.ReadAsync(mod, cancellationToken).ConfigureAwait(false);
+        var previous = await configs.ReadAsync(mod, cancellationToken).ConfigureAwait(false);
 
         if (previous is { NoImage: true, ImagePath: null or "" })
         {
@@ -97,7 +89,7 @@ public sealed class ModPreviewEditor(
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        await _configs
+        await configs
             .UpdateAsync(mod, config => config with { ImagePath = null, NoImage = true }, cancellationToken)
             .ConfigureAwait(false);
 
@@ -141,7 +133,7 @@ public sealed class ModPreviewEditor(
 
         try
         {
-            await _trash
+            await trash
                 .TrashAsync(path, Path.Combine(mod, ModConfigSchema.DirectoryName), cancellationToken)
                 .ConfigureAwait(false);
         }

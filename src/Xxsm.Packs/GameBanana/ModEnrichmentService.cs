@@ -1,9 +1,3 @@
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.GameBanana;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Settings;
 using Xxsm.Packs.Pictures;
 
 namespace Xxsm.Packs.GameBanana;
@@ -17,9 +11,6 @@ public sealed class ModEnrichmentService(
     ILogger logger,
     TimeProvider? time = null) : IModEnrichment
 {
-    private readonly IModConfigStore _configs = configs;
-    private readonly IModPreviewEditor _previews = previews;
-    private readonly IPictureDownloader _pictures = pictures;
     private readonly IAppSettingsStore _settings = settings;
     private readonly ILogger _logger = logger.ForContext<ModEnrichmentService>();
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -36,7 +27,7 @@ public sealed class ModEnrichmentService(
             throw new ModOperationException($"There is no mod folder at '{PathDisplay.Show(modFolder)}'.", modFolder);
         }
 
-        var config = await _configs.ReadAsync(resolved, cancellationToken).ConfigureAwait(false);
+        var config = await configs.ReadAsync(resolved, cancellationToken).ConfigureAwait(false);
         var settings = await _settings.ReadAsync(cancellationToken).ConfigureAwait(false);
 
         var entries = new List<ModEnrichmentEntry>
@@ -87,8 +78,8 @@ public sealed class ModEnrichmentService(
         {
             try
             {
-                var image = await _pictures.DownloadAsync(address, cancellationToken).ConfigureAwait(false);
-                await _previews.SetAsync(plan.ModFolder, image, cancellationToken).ConfigureAwait(false);
+                var image = await pictures.DownloadAsync(address, cancellationToken).ConfigureAwait(false);
+                await previews.SetAsync(plan.ModFolder, image, cancellationToken).ConfigureAwait(false);
                 applied.Add(ModEnrichmentField.Picture);
             }
             catch (ModOperationException ex)
@@ -103,7 +94,7 @@ public sealed class ModEnrichmentService(
             }
         }
 
-        var config = await _configs.UpdateAsync(
+        var config = await configs.UpdateAsync(
             plan.ModFolder,
             current =>
             {

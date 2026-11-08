@@ -1,13 +1,3 @@
-using System.Collections.ObjectModel;
-using System.Globalization;
-using Avalonia.Media.Imaging;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Profiles;
-using Xxsm.Desktop.Services;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>What a profile's list of mods asks the Profiles page to do.</summary>
@@ -30,7 +20,7 @@ internal interface IProfileModsActions
 
 /// <summary>One profile's mods as tiles, with a way to each, out of the profile, or to a replacement.</summary>
 /// <remarks>Adding mods and finding a replacement choose from every mod in the folder, in the same panel.</remarks>
-public sealed partial class ProfileModsViewModel : ObservableObject, IDisposable
+public sealed partial class ProfileModsViewModel : ObservableState, IDisposable
 {
     private readonly ITextCatalogue _text;
     private readonly IModThumbnailCache _thumbnails;
@@ -59,9 +49,7 @@ public sealed partial class ProfileModsViewModel : ObservableObject, IDisposable
                     _replacing = null;
                 }
 
-                OnPropertyChanged(nameof(IsPicking));
-                OnPropertyChanged(nameof(IsShowingProfile));
-                OnPropertyChanged(nameof(IsReplacing));
+                OnPropertiesChanged(nameof(IsPicking), nameof(IsShowingProfile), nameof(IsReplacing));
             }
         };
     }
@@ -120,20 +108,14 @@ public sealed partial class ProfileModsViewModel : ObservableObject, IDisposable
 
         ModTiles.Release(_all, ref _pictures);
         Profile = contents.Profile;
-        _all.Clear();
-
-        foreach (var member in contents.Members)
-        {
-            _all.Add(ModTileViewModel.ForMember(member, _actions.CharacterOf(member.Mod?.VariantFolderName), CanEdit, _text, this));
-        }
+        CollectionItems.Replace(
+            _all,
+            () => contents.Members,
+            member => ModTileViewModel.ForMember(member, _actions.CharacterOf(member.Mod?.VariantFolderName), CanEdit, _text, this));
 
         Filter();
         IsOpen = true;
-        OnPropertyChanged(nameof(Heading));
-        OnPropertyChanged(nameof(Subtitle));
-        OnPropertyChanged(nameof(IsReadOnly));
-        OnPropertyChanged(nameof(CanEdit));
-        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertiesChanged(nameof(Heading), nameof(Subtitle), nameof(IsReadOnly), nameof(CanEdit), nameof(IsEmpty));
         AddModsCommand.NotifyCanExecuteChanged();
 
         return ModTiles.LoadPicturesAsync(_thumbnails, _all, _pictures.Token);
@@ -353,12 +335,7 @@ internal static class ModTiles
     public static void Refill(ObservableCollection<ModTileViewModel> shown, List<ModTileViewModel> all, string search)
     {
         var words = search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        shown.Clear();
-
-        foreach (var tile in all.Where(tile => words.All(tile.Matches)))
-        {
-            shown.Add(tile);
-        }
+        CollectionItems.Replace(shown, () => all.Where(tile => words.All(tile.Matches)));
     }
 
     /// <summary>Decodes each tile's picture, one at a time.</summary>

@@ -1,10 +1,3 @@
-using Avalonia.Media.Imaging;
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Sorting;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>What a cell of the Studio table does with what was typed: one draft edit, one Undo step.</summary>

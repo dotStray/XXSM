@@ -1,13 +1,8 @@
-using Serilog;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>The default <see cref="IModRepository"/>: characters, then their mods, two levels deep.</summary>
 public sealed class ModRepository(IModConfigStore configs, ILogger logger) : IModRepository
 {
-    private readonly IModConfigStore _configs = configs;
     private readonly ILogger _logger = logger.ForContext<ModRepository>();
 
     /// <inheritdoc />
@@ -171,7 +166,7 @@ public sealed class ModRepository(IModConfigStore configs, ILogger logger) : IMo
 
         try
         {
-            config = await _configs.ReadAsync(path, cancellationToken).ConfigureAwait(false);
+            config = await configs.ReadAsync(path, cancellationToken).ConfigureAwait(false);
         }
         catch (ModOperationException ex)
         {

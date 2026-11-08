@@ -1,9 +1,3 @@
-using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.VisualTree;
-using Xxsm.Desktop.ViewModels;
-
 namespace Xxsm.Desktop.Views;
 
 /// <summary>The application shell window.</summary>

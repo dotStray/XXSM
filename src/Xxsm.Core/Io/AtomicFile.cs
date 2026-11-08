@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text;
-
 namespace Xxsm.Core.Io;
 
 /// <summary>Saves a whole file so that a reader, a crash or a second writer never sees half of it.</summary>

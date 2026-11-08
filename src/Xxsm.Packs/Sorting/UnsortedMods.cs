@@ -1,7 +1,3 @@
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Merge;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>Which mods no character owns, and which of those are in <c>Others</c>: the grid's two tiles.</summary>

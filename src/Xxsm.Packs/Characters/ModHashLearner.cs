@@ -1,10 +1,4 @@
-using Serilog;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
 using Xxsm.Packs.Hashes;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Sorting;
 
 namespace Xxsm.Packs.Characters;
 
@@ -12,7 +6,6 @@ namespace Xxsm.Packs.Characters;
 public sealed class ModHashLearner(IModSignalExtractor signals, IModSorter sorter, ILogger logger) : IModHashLearner
 {
     private readonly IModSignalExtractor _signals = signals;
-    private readonly IModSorter _sorter = sorter;
     private readonly ILogger _logger = logger.ForContext<ModHashLearner>();
 
     /// <inheritdoc />
@@ -30,7 +23,7 @@ public sealed class ModHashLearner(IModSignalExtractor signals, IModSorter sorte
             .ConfigureAwait(false);
 
         var index = SortIndex.Build(data, settings);
-        var decision = _sorter.Sort(index, signals, request);
+        var decision = sorter.Sort(index, signals, request);
 
         var diagnostics = new List<Diagnostic>(signals.Diagnostics);
         var hashes = new List<ParsedHash>();

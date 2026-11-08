@@ -1,9 +1,3 @@
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>The default <see cref="ISortJournal"/>: a JSON-lines file inside the Mods folder.</summary>

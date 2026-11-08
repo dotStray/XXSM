@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Packs.Model;
 
 /// <summary><c>hashes.json</c>: flat and pre-joined, so the app never re-derives the upstream layout.</summary>

@@ -57,7 +57,7 @@
                       <Border Classes="badge" IsVisible="{Binding HasVersion}" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Version}" />
                       </Border>
-                      <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center"
+                      <TextBlock Classes="muted hint" VerticalAlignment="Center"
                                  IsVisible="{Binding HasSize}" Text="{Binding SizeText}" />
                     </StackPanel>
 
@@ -75,14 +75,14 @@
                                      IsIndeterminate="{Binding IsProgressIndeterminate}" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource XxsmTextBrush}" Text="{Binding ProgressText}" />
                       </StackPanel>
-                      <TextBlock Classes="muted" FontSize="12"
+                      <TextBlock Classes="muted hint"
                                  IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                  Text="{Binding Summary}" />
                       <TextBlock FontSize="12" TextWrapping="Wrap"
                                  Foreground="{DynamicResource XxsmWarnBrush}"
                                  IsVisible="{Binding RefusalReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                  Text="{Binding RefusalReason}" />
-                      <TextBlock Classes="muted" FontSize="11"
+                      <TextBlock Classes="muted caption"
                                  IsVisible="{Binding HasSource}" Text="{Binding SourceText}" />
                     </StackPanel>
 
@@ -173,7 +173,7 @@
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding VersionsCleanupText}" />
+                        <TextBlock Classes="muted hint" Text="{Binding VersionsCleanupText}" />
                       </StackPanel>
                     </Expander>
 
@@ -193,7 +193,7 @@
                   <DataTemplate x:DataType="registry:RegistryFailure">
                     <StackPanel Spacing="2" Margin="0,0,0,8">
                       <SelectableTextBlock Classes="mono" FontSize="11" Text="{Binding Registry}" />
-                      <TextBlock Classes="muted" FontSize="12" Text="{Binding Message}" />
+                      <TextBlock Classes="muted hint" Text="{Binding Message}" />
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -201,7 +201,7 @@
             </StackPanel>
           </Border>
 
-          <TextBlock Classes="muted" FontSize="12"
+          <TextBlock Classes="muted hint"
                      Text="{DynamicResource Text.Packs_Sources_Hint}" />
 
         </StackPanel>

@@ -1,6 +1,3 @@
-using System.Text.Json.Serialization;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>Which tier of the sorter's fallback chain produced an answer; the <c>decidedBy</c> values.</summary>

@@ -1,6 +1,3 @@
-using System.CommandLine;
-using Xxsm.Core.Text;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary>Builds the <c>xxsm</c> command tree: the one place that knows its whole shape.</summary>

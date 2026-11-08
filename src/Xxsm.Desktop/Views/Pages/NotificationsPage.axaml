@@ -30,7 +30,7 @@
         <StackPanel Spacing="10" IsVisible="{Binding HasFindings}">
           <StackPanel Spacing="2">
             <TextBlock Classes="subheading" Text="{DynamicResource Text.Notifications_Findings_Heading}" />
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+            <TextBlock Classes="muted hint"
                        Text="{DynamicResource Text.Notifications_Findings_Body}" />
           </StackPanel>
 
@@ -65,7 +65,7 @@
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="0" Spacing="2">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Notifications_Activity_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Notifications_Activity_Body}" />
             </StackPanel>
             <Button Grid.Column="1" VerticalAlignment="Top" Margin="16,0,0,0"

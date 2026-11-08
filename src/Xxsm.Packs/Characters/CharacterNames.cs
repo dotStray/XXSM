@@ -1,7 +1,3 @@
-using System.Globalization;
-using System.Text;
-using Xxsm.Core;
-
 namespace Xxsm.Packs.Characters;
 
 /// <summary>A character's internal name as it was asked for and as it can actually be used.</summary>

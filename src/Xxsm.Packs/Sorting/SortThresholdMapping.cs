@@ -1,5 +1,3 @@
-using Xxsm.Core.Settings;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>Turns the user's saved sort thresholds into the tuning the sorter actually runs with.</summary>

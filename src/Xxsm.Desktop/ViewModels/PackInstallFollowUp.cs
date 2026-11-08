@@ -1,8 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>What follows every pack install: What's new, the Skipped updates review, then the clean-up offer.</summary>

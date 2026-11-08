@@ -1,6 +1,3 @@
-using Xxsm.Packs.Installation;
-using Xxsm.Packs.Merge;
-
 namespace Xxsm.Packs.Registry;
 
 /// <summary>The pack side of the application: what is on offer, what is installed, and moving between them.</summary>

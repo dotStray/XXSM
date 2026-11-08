@@ -1,6 +1,3 @@
-using Serilog;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Desktop.Services;
 
 /// <summary>Decodes a mod's own preview image off the UI thread, into a bounded cache.</summary>

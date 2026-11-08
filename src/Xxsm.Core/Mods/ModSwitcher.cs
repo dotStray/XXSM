@@ -1,7 +1,3 @@
-using Serilog;
-using Xxsm.Core.Io;
-using Xxsm.Core.Serialization;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>The default <see cref="IModSwitcher"/>: renames, and journals in the Mods folder.</summary>
@@ -9,9 +5,6 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
 {
     /// <summary>The journal's name inside the Mods folder's state directory.</summary>
     public const string FileName = "switch-log.jsonl";
-
-    private readonly IModFileOperations _files = files;
-    private readonly TimeProvider _time = time;
     private readonly ILogger _logger = logger.ForContext<ModSwitcher>();
 
     /// <inheritdoc />
@@ -47,7 +40,7 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
         }
 
         var runId = Guid.NewGuid().ToString("n")[..12];
-        var startedAt = _time.GetUtcNow();
+        var startedAt = time.GetUtcNow();
         var outcomes = new List<ModSwitchOutcome>(switches.Count);
         var journalled = new List<SwitchJournalEntry>();
 
@@ -59,7 +52,7 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
 
                 try
                 {
-                    var result = await _files
+                    var result = await files
                         .SetEnabledAsync(request.ModFolder, request.Enable, cancellationToken)
                         .ConfigureAwait(false);
 
@@ -70,7 +63,7 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
                         journalled.Add(new SwitchJournalEntry
                         {
                             RunId = runId,
-                            At = _time.GetUtcNow(),
+                            At = time.GetUtcNow(),
                             Kind = SwitchJournalEntryKind.Switch,
                             Source = source,
                             Label = label,
@@ -234,7 +227,7 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
 
         try
         {
-            var result = await _files
+            var result = await files
                 .SetEnabledAsync(resolved, !ModsFolderLayout.IsDisabled(Path.GetFileName(original)), cancellationToken)
                 .ConfigureAwait(false);
 
@@ -243,7 +236,7 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
             journalled.Add(new SwitchJournalEntry
             {
                 RunId = undoRunId,
-                At = _time.GetUtcNow(),
+                At = time.GetUtcNow(),
                 Kind = SwitchJournalEntryKind.Undo,
                 From = entry.To,
                 To = restoredTo,

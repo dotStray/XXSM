@@ -1,8 +1,3 @@
-using Serilog;
-using Xxsm.Core.Hashes;
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Sorting;
-
 namespace Xxsm.Packs.Studio;
 
 /// <summary>The characters whose own hashes would stop identifying them if these hashes were ignored.</summary>
@@ -21,8 +16,6 @@ public sealed class HashIgnoreCost(IPackTrial trial, ILogger logger) : IHashIgno
 {
     /// <summary>The notional mod folder each character's hashes are sorted in, named so no name match helps.</summary>
     private const string ProbeRoot = "xxsm-ignore-check";
-
-    private readonly IPackTrial _trial = trial;
     private readonly ILogger _logger = logger.ForContext<HashIgnoreCost>();
 
     /// <inheritdoc />
@@ -54,8 +47,8 @@ public sealed class HashIgnoreCost(IPackTrial trial, ILogger logger) : IHashIgno
             Hashes = draft.Hashes with { IgnoredHashes = [.. already, .. adding] },
         };
 
-        var before = SortIndex.Build(_trial.ToGameData(draft), rules);
-        var after = SortIndex.Build(_trial.ToGameData(ignored), rules);
+        var before = SortIndex.Build(trial.ToGameData(draft), rules);
+        var after = SortIndex.Build(trial.ToGameData(ignored), rules);
         var sorter = new ModSorter(_logger);
 
         var owned = (draft.Hashes.Entries ?? [])

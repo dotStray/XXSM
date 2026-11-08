@@ -1,11 +1,4 @@
-using System.CommandLine;
-using System.Globalization;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
 using Xxsm.Core.GameBanana;
-using Xxsm.Core.Io;
-using Xxsm.Core.Settings;
-using Xxsm.Core.Text;
 using Xxsm.Packs.Downloads;
 
 namespace Xxsm.Cli.Commands;
@@ -16,32 +9,21 @@ internal static class ModDownloadCommands
     /// <summary>Builds the command.</summary>
     public static Command Create()
     {
-        var remove = new Option<string[]>("--remove")
-        {
-            Description = "Take these entries off the list by id, and remove their archives.",
-            AllowMultipleArgumentsPerToken = true,
-        };
+        var remove = CliOptions.Option<string[]>("--remove",
+            "Take these entries off the list by id, and remove their archives.", multiple: true);
 
-        var clear = new Option<bool>("--clear")
-        {
-            Description = "Take every finished entry off the list, and remove their archives.",
-        };
+        var clear = CliOptions.Option<bool>("--clear",
+            "Take every finished entry off the list, and remove their archives.");
 
-        var prune = new Option<bool>("--prune")
-        {
-            Description = "Remove only what has expired, as the application does at start-up.",
-        };
+        var prune = CliOptions.Option<bool>("--prune",
+            "Remove only what has expired, as the application does at start-up.");
 
-        var command = new Command(
+        return new Command(
             "downloads", "Show what has been downloaded from GameBanana, and what became of it.")
         {
             remove, clear, prune,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var downloads = provider.GetRequiredService<IDownloadManager>();
             var store = provider.GetRequiredService<IDownloadStore>();
             var settings = await provider
@@ -89,7 +71,7 @@ internal static class ModDownloadCommands
 
             if (parse.GetValue(GlobalOptions.Json))
             {
-                Console.Out.WriteLine(CliJson.Serialize(report));
+                CliJson.Write(report);
 
                 return 0;
             }
@@ -98,8 +80,6 @@ internal static class ModDownloadCommands
 
             return 0;
         });
-
-        return command;
     }
 
     /// <summary>Projects a download into what the report prints.</summary>

@@ -12,7 +12,7 @@
 
       <StackPanel Spacing="4">
         <TextBlock Classes="subheading" Text="{DynamicResource Text.Export_Heading}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{DynamicResource Text.Export_Body}" />
+        <TextBlock Classes="muted" Text="{DynamicResource Text.Export_Body}" />
       </StackPanel>
 
       <StackPanel Spacing="14" IsVisible="{Binding IsChoosing}">
@@ -35,7 +35,7 @@
           <!-- Only when a mod has an INI changed in XXSM; the Mods folder keeps its changes either way. -->
           <StackPanel Spacing="2" IsVisible="{Binding HasChangedInis}">
             <CheckBox IsChecked="{Binding UseOriginals}" Content="{DynamicResource Text.Export_UseOriginals}" />
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" Text="{Binding ChangedInisText}" />
+            <TextBlock Classes="muted hint" Margin="28,0,0,0" Text="{Binding ChangedInisText}" />
           </StackPanel>
         </StackPanel>
 
@@ -54,7 +54,7 @@
                        Content="{DynamicResource Text.Export_Switching_AllOff}" />
         </StackPanel>
 
-        <TextBlock Classes="muted" TextWrapping="Wrap"
+        <TextBlock Classes="muted"
                    IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                    Text="{Binding Summary}" />
 
@@ -71,7 +71,7 @@
       <StackPanel Spacing="10" IsVisible="{Binding IsRunning}">
         <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding Percent}"
                      AutomationProperties.Name="{DynamicResource Text.Export_Heading}" />
-        <TextBlock Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" Text="{Binding ProgressText}" />
+        <TextBlock Classes="muted hint" TextTrimming="CharacterEllipsis" Text="{Binding ProgressText}" />
         <Button HorizontalAlignment="Right"
                 Command="{Binding StopCommand}"
                 Content="{DynamicResource Text.Export_Stop}" />

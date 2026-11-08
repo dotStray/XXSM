@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Xxsm.Core.Text;
 
 /// <summary>A table read from CSV or TSV text: its header and the rows under it.</summary>

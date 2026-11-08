@@ -1,18 +1,43 @@
-using System.Security.Cryptography;
-using System.Text;
-using Serilog;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Packs.Portraits;
 
 /// <summary>The default <see cref="IPortraitSource"/>.</summary>
 public sealed class PortraitSource(IAppPaths paths, IPackResourceFetcher fetcher, ILogger logger) : IPortraitSource
 {
-    private readonly IAppPaths _paths = paths;
-    private readonly IPackResourceFetcher _fetcher = fetcher;
     private readonly ILogger _logger = logger.ForContext<PortraitSource>();
+
+    /// <inheritdoc />
+    public string? GetImageVersion(string image)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(image);
+
+        if (UntrustedLocation.IsWebAddress(image, out _))
+        {
+            return null;
+        }
+
+        try
+        {
+            var path = Uri.TryCreate(image, UriKind.Absolute, out var uri) && uri.IsFile
+                ? uri.LocalPath
+                : Path.IsPathRooted(image) ? image : null;
+
+            if (path is null)
+            {
+                return null;
+            }
+
+            var stamp = FileStamp.Of(path);
+            return string.Concat(
+                stamp.Exists ? "present:" : "missing:",
+                stamp.Length.ToString(CultureInfo.InvariantCulture), ":",
+                stamp.LastWriteUtc.Ticks.ToString(CultureInfo.InvariantCulture));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            _logger.Warning(ex, "Could not read the revision of the picture at {Image}", image);
+            return null;
+        }
+    }
 
     /// <inheritdoc />
     public async Task<Stream?> OpenAsync(
@@ -105,14 +130,14 @@ public sealed class PortraitSource(IAppPaths paths, IPackResourceFetcher fetcher
     /// <summary>Downloads a reference-mode portrait to the cache once, then reads the cached copy.</summary>
     private async Task<Stream?> OpenReferenceModeAsync(Uri uri, CancellationToken cancellationToken)
     {
-        var destination = Path.Combine(_paths.CacheDirectory, "portraits", CacheFileName(uri));
+        var destination = Path.Combine(paths.CacheDirectory, "portraits", CacheFileName(uri));
 
         if (!File.Exists(destination))
         {
             try
             {
                 // https only, a picture only, 2 MB at most.
-                await _fetcher.DownloadPictureAsync(uri, destination, cancellationToken).ConfigureAwait(false);
+                await fetcher.DownloadPictureAsync(uri, destination, cancellationToken).ConfigureAwait(false);
             }
             catch (PackRegistryException ex)
             {

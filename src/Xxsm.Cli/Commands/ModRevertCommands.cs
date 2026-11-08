@@ -1,11 +1,3 @@
-using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core;
-using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-using Xxsm.Core.Text;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary><c>xxsm mod changed</c> and <c>xxsm mod revert</c>: INIs XXSM changed, and putting the authors' back.</summary>
@@ -16,16 +8,13 @@ internal static class ModRevertCommands
 
     private static Command CreateChanged()
     {
-        var folder = new Argument<string?>("folder")
-        {
-            Description = "One mod folder. Without it, every mod in the Mods folder.",
-            Arity = ArgumentArity.ZeroOrOne,
-        };
+        var folder = CliOptions.Argument<string?>("folder",
+            "One mod folder. Without it, every mod in the Mods folder.", arity: ArgumentArity.ZeroOrOne);
 
         var mods = ModsFolderOptions.Mods();
         var game = ModsFolderOptions.Game();
 
-        var command = new Command(
+        return new Command(
             "changed",
             "List the mods whose INIs differ from the copies XXSM kept before first changing them: the keys and defaults " +
             "that differ, beside the authors' values.")
@@ -33,50 +22,30 @@ internal static class ModRevertCommands
             folder,
             mods,
             game,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var originals = provider.GetRequiredService<IIniOriginalsService>();
             var changes = await ReadAsync(provider, originals, parse, folder, mods, game, cancellationToken).ConfigureAwait(false);
 
             return Write(parse, new ModIniChangesListReport(null, false, [.. changes.Select(Report)], []));
         });
-
-        return command;
     }
 
     private static Command CreateRevert()
     {
-        var folder = new Argument<string?>("folder")
-        {
-            Description = "The mod folder. Give it, or --all.",
-            Arity = ArgumentArity.ZeroOrOne,
-        };
+        var folder = CliOptions.Argument<string?>("folder",
+            "The mod folder. Give it, or --all.", arity: ArgumentArity.ZeroOrOne);
 
-        var all = new Option<bool>("--all")
-        {
-            Description = "Every mod in the Mods folder with an INI XXSM changed.",
-        };
+        var all = CliOptions.Option<bool>("--all", "Every mod in the Mods folder with an INI XXSM changed.");
 
         var mods = ModsFolderOptions.Mods();
         var game = ModsFolderOptions.Game();
 
-        var keys = new Option<bool>("--keys")
-        {
-            Description = "Put back only the key bindings.",
-        };
+        var keys = CliOptions.Option<bool>("--keys", "Put back only the key bindings.");
 
-        var defaults = new Option<bool>("--defaults")
-        {
-            Description = "Put back only the saved settings' defaults.",
-        };
+        var defaults = CliOptions.Option<bool>("--defaults", "Put back only the saved settings' defaults.");
 
-        var dryRun = new Option<bool>("--dry-run")
-        {
-            Description = "Say what would be put back and change nothing.",
-        };
+        var dryRun = CliOptions.Option<bool>("--dry-run", "Say what would be put back and change nothing.");
 
         var command = new Command(
             "revert",
@@ -108,7 +77,7 @@ internal static class ModRevertCommands
                 ? IniRevertScope.Keys
                 : parse.GetValue(defaults) ? IniRevertScope.Defaults : IniRevertScope.Everything;
 
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
+            await using var provider = CliHost.Build(parse);
             var originals = provider.GetRequiredService<IIniOriginalsService>();
             var changes = await ReadAsync(provider, originals, parse, folder, mods, game, cancellationToken).ConfigureAwait(false);
             var trashed = new List<string>();

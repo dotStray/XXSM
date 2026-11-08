@@ -1,5 +1,3 @@
-using Serilog;
-
 namespace Xxsm.Core.Io;
 
 /// <summary>Removes XXSM's own scratch: a half-written file or a staging folder it made. Never user content.</summary>

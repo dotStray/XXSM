@@ -1,7 +1,3 @@
-using Serilog;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Archives;
 
 /// <summary>One self-contained mod found inside an archive.</summary>

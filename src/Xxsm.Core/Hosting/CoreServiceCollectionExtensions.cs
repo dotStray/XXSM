@@ -2,8 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xxsm.Core.Archives;
 using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
 using Xxsm.Core.Profiles;
 using Xxsm.Core.Settings;
 using Xxsm.Core.Text;

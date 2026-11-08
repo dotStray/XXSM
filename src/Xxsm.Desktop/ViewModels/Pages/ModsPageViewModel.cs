@@ -1,15 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Profiles;
-using Xxsm.Core.Settings;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.GameBanana;
-
 namespace Xxsm.Desktop.ViewModels.Pages;
 
 /// <summary>What is in the game's Mods folder, and whether XXSM is watching it.</summary>
@@ -316,20 +304,13 @@ public sealed partial class ModsPageViewModel : PageViewModel, IRefreshablePage
 
     private void Show(IReadOnlyList<ModUpdateStatus> known)
     {
-        Updates.Clear();
-
-        foreach (var status in known.Where(status => status.HasUpdate))
-        {
-            Updates.Add(new ModUpdateRowViewModel(
+        CollectionItems.Replace(Updates, () => known.Where(status => status.HasUpdate), status => new ModUpdateRowViewModel(
                 status, _urls, _updates, AfterDismissAsync, GoToMod, folder => _update.OpenAsync(folder)));
-        }
 
         LinkedModCount = known.Count;
 
-        OnPropertyChanged(nameof(HasUpdates));
-        OnPropertyChanged(nameof(HasLinkedMods));
-        OnPropertyChanged(nameof(UpdatesNoneText));
-        OnPropertyChanged(nameof(ShowNothingWaiting));
+        OnPropertiesChanged(
+            nameof(HasUpdates), nameof(HasLinkedMods), nameof(UpdatesNoneText), nameof(ShowNothingWaiting));
     }
 
     /// <inheritdoc />
@@ -374,7 +355,14 @@ public sealed partial class ModsPageViewModel : PageViewModel, IRefreshablePage
         CharacterManager.PropertyChanged -= OnPanelChanged;
         AllOff.PropertyChanged -= OnPanelChanged;
         _check.PropertyChanged -= OnCheckChanged;
-        _update.Close();
+        if (_update.AttachedDownloadId is not null)
+        {
+            _update.Hide();
+        }
+        else
+        {
+            _update.Close();
+        }
         AllOff.Close();
         Randomiser.Close();
         Export.Close();
@@ -444,13 +432,9 @@ public sealed partial class ModsPageViewModel : PageViewModel, IRefreshablePage
 
     private void Refresh()
     {
-        OnPropertyChanged(nameof(HasFolder));
-        OnPropertyChanged(nameof(Folder));
-        OnPropertyChanged(nameof(ModCount));
-        OnPropertyChanged(nameof(EnabledModCount));
-        OnPropertyChanged(nameof(VariantFolderCount));
-        OnPropertyChanged(nameof(UnfiledModCount));
-        OnPropertyChanged(nameof(HasInventory));
+        OnPropertiesChanged(
+            nameof(HasFolder), nameof(Folder), nameof(ModCount), nameof(EnabledModCount), nameof(VariantFolderCount),
+            nameof(UnfiledModCount), nameof(HasInventory));
     }
 
     /// <summary>Starts the debounced watch; its handle owns an OS resource, released on deactivation.</summary>

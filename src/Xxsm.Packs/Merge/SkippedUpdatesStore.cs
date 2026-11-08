@@ -1,8 +1,3 @@
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Merge;
 
 /// <summary>What the last pack update withheld from a game, kept so the review can be opened again.</summary>

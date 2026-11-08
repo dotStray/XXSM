@@ -1,8 +1,4 @@
-using System.Text;
-using Xxsm.Core.Hashes;
 using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Model;
 
 namespace Xxsm.Packs.Hashes;
 
@@ -442,7 +438,7 @@ public static class HashPaste
                 continue;
             }
 
-            if (current.Length > 0 && IsBoundary(stripped, i))
+            if (current.Length > 0 && WordBoundary.IsStart(stripped, i))
             {
                 Flush(tokens, current);
             }
@@ -454,26 +450,7 @@ public static class HashPaste
         return tokens;
     }
 
-    private static bool IsBoundary(string value, int i)
-    {
-        var previous = value[i - 1];
-        var current = value[i];
 
-        if (char.IsAsciiDigit(current) != char.IsAsciiDigit(previous))
-        {
-            return true;
-        }
-
-        if (char.IsAsciiLetterUpper(current) && char.IsAsciiLetterLower(previous))
-        {
-            return true;
-        }
-
-        return char.IsAsciiLetterUpper(current)
-            && char.IsAsciiLetterUpper(previous)
-            && i + 1 < value.Length
-            && char.IsAsciiLetterLower(value[i + 1]);
-    }
 
     private static void Flush(List<string> tokens, StringBuilder current)
     {

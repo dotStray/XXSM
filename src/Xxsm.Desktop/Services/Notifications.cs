@@ -1,8 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-
 namespace Xxsm.Desktop.Services;
 
 /// <summary>How much a notice matters.</summary>

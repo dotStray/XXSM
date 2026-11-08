@@ -1,11 +1,4 @@
-using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Desktop.Services;
 
 namespace Xxsm.Desktop.ViewModels.Pages;
 
@@ -350,23 +343,16 @@ public sealed partial class NotificationsPageViewModel : PageViewModel, IRefresh
                 return;
             }
 
-            Notification? notice = null;
-
-            var undo = new AsyncRelayCommand(async () =>
-            {
-                await RestoreAsync(trashed).ConfigureAwait(true);
-
-                if (trashed.Count == 0 && notice is not null)
-                {
-                    _notifications.Dismiss(notice);
-                }
-            });
-
-            notice = _notifications.Add(
+            _notifications.AddWithUndo(
                 NotificationSeverity.Information,
                 Text[nameof(Strings.Findings_Deleted_Title)],
                 Text.Format(nameof(Strings.Findings_Deleted), Text.Folders(trashed.Count)),
-                action: undo,
+                undo: async () =>
+                {
+                    await RestoreAsync(trashed).ConfigureAwait(true);
+
+                    return trashed.Count == 0;
+                },
                 actionText: Text[nameof(Strings.Notifications_Undo)]);
         },
         CancellationToken.None);
@@ -423,23 +409,16 @@ public sealed partial class NotificationsPageViewModel : PageViewModel, IRefresh
             }
 
             var trashed = result.Trashed.ToList();
-            Notification? notice = null;
-
-            var undo = new AsyncRelayCommand(async () =>
-            {
-                await RestoreAsync(trashed).ConfigureAwait(true);
-
-                if (trashed.Count == 0 && notice is not null)
-                {
-                    _notifications.Dismiss(notice);
-                }
-            });
-
-            notice = _notifications.Add(
+            _notifications.AddWithUndo(
                 NotificationSeverity.Information,
                 Text[nameof(Strings.Findings_LeftoversTrashed_Title)],
                 Text.Format(nameof(Strings.Findings_Deleted), Text.Folders(trashed.Count)),
-                action: undo,
+                undo: async () =>
+                {
+                    await RestoreAsync(trashed).ConfigureAwait(true);
+
+                    return trashed.Count == 0;
+                },
                 actionText: Text[nameof(Strings.Notifications_Undo)]);
         },
         CancellationToken.None);

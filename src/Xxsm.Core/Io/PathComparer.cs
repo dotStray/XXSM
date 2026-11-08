@@ -215,6 +215,16 @@ public sealed class PathComparer : IEqualityComparer<string>, IComparer<string>
         return true;
     }
 
+    /// <summary>Resolves a user-supplied path to an absolute one: its real on-disk casing when it exists, otherwise the normalised full path.</summary>
+    /// <param name="path">The path to resolve. Relative paths are resolved against the process directory.</param>
+    /// <returns>The resolved path.</returns>
+    public static string Resolve(string path)
+    {
+        return TryResolveExisting(path, out var found)
+            ? found
+            : Normalize(Path.GetFullPath(path));
+    }
+
     /// <summary>Whether creating the name in the parent would clash with a sibling by case only.</summary>
     /// <param name="parent">The directory the new entry would be created in.</param>
     /// <param name="name">The entry name to test. Must be a single path segment.</param>

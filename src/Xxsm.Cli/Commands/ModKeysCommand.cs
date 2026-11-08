@@ -1,11 +1,3 @@
-using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core;
-using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-using Xxsm.Core.Text;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary><c>xxsm mod keys</c>: a mod's key bindings, changed without touching the rest of the INI.</summary>
@@ -14,31 +6,23 @@ internal static class ModKeysCommand
     /// <summary>Builds the command.</summary>
     public static Command Create()
     {
-        var folder = new Argument<string>("folder") { Description = "The mod folder." };
+        var folder = CliOptions.Argument<string>("folder", "The mod folder.");
 
-        var section = new Option<string?>("--section")
-        {
-            Description = "The binding to change, by its section name without brackets, e.g. KeySwap.",
-        };
+        var section = CliOptions.Option<string?>("--section",
+            "The binding to change, by its section name without brackets, e.g. KeySwap.");
 
-        var file = new Option<string?>("--file")
-        {
-            Description = "The INI the section is in, relative to the mod folder. Needed only when two files use the same name.",
-        };
+        var file = CliOptions.Option<string?>("--file",
+            "The INI the section is in, relative to the mod folder. Needed only when two files use the same name.");
 
-        var key = new Option<string[]>("--key")
-        {
-            Description = "The new key. Repeat it for a section with several key lines (keyboard and controller), in order.",
-        };
+        var key = CliOptions.Option<string[]>("--key",
+            "The new key. Repeat it for a section with several key lines (keyboard and controller), in order.");
 
-        var back = new Option<string?>("--back") { Description = "The new key that steps backward." };
+        var back = CliOptions.Option<string?>("--back", "The new key that steps backward.");
 
-        var variable = new Option<string[]>("--var")
-        {
-            Description = "A variable's new values, as $name=values, e.g. '$swapvar=0,1,2'. Repeat it for several.",
-        };
+        var variable = CliOptions.Option<string[]>("--var",
+            "A variable's new values, as $name=values, e.g. '$swapvar=0,1,2'. Repeat it for several.");
 
-        var command = new Command(
+        return new Command(
             "keys",
             "List a mod's key bindings, or change one. Only the values named change; every other byte of the INI stays.")
         {
@@ -48,11 +32,8 @@ internal static class ModKeysCommand
             key,
             back,
             variable,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var keys = provider.GetRequiredService<IKeySwapService>();
             var modFolder = Path.GetFullPath(parse.GetValue(folder)!);
 
@@ -87,40 +68,36 @@ internal static class ModKeysCommand
                 ],
                 read.Problems);
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, report, () =>
             {
-                return CliJson.Write(report);
-            }
-
-            if (report.Sections.Count == 0)
-            {
-                Console.Out.WriteLine("This mod has no key bindings.");
-            }
-
-            foreach (var binding in report.Sections)
-            {
-                Console.Out.WriteLine($"[{binding.Section}]  {PathDisplay.Show(binding.File)}" + (binding.Type is { } type ? $"  ({type})" : string.Empty));
-
-                foreach (var field in binding.Fields)
+                if (report.Sections.Count == 0)
                 {
-                    Console.Out.WriteLine($"  {field.Name,-14} = {field.Value}");
+                    Console.Out.WriteLine("This mod has no key bindings.");
                 }
-            }
 
-            foreach (var problem in report.Problems)
-            {
-                CliOutput.WriteError(problem);
-            }
+                foreach (var binding in report.Sections)
+                {
+                    Console.Out.WriteLine($"[{binding.Section}]  {PathDisplay.Show(binding.File)}" + (binding.Type is { } type ? $"  ({type})" : string.Empty));
 
-            if (changing)
-            {
-                Console.Out.WriteLine("Saved.");
-            }
+                    foreach (var field in binding.Fields)
+                    {
+                        Console.Out.WriteLine($"  {field.Name,-14} = {field.Value}");
+                    }
+                }
 
-            return 0;
+                foreach (var problem in report.Problems)
+                {
+                    CliOutput.WriteError(problem);
+                }
+
+                if (changing)
+                {
+                    Console.Out.WriteLine("Saved.");
+                }
+
+                return 0;
+            });
         });
-
-        return command;
     }
 
     private static List<KeySwapEdit> Edits(

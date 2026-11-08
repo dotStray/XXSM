@@ -1,5 +1,3 @@
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Overlays;
 
 /// <summary>Reads and writes the user's overlay for a game. Every write is atomic, after a backup.</summary>

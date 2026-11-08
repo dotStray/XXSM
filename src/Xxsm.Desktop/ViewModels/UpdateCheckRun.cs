@@ -1,11 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core;
-using Xxsm.Core.GameBanana;
-using Xxsm.Core.Io;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.GameBanana;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>The one GameBanana update check at a time, whichever page asked; a second request joins it.</summary>
@@ -19,13 +11,6 @@ public sealed partial class UpdateCheckRun(
     Func<CancellationToken, Task> rescan,
     Action<string?> showMods) : ObservableObject
 {
-    private readonly IModUpdateChecker _checker = checker;
-    private readonly INotificationService _notifications = notifications;
-    private readonly ViewModelWorkRunner _work = work;
-    private readonly ITextCatalogue _text = text;
-    private readonly Func<CancellationToken, Task> _rescan = rescan;
-    private readonly GameContext _game = game;
-    private readonly Action<string?> _showMods = showMods;
     private readonly Lock _gate = new();
 
     private Task<ModUpdateReport?>? _current;
@@ -58,7 +43,7 @@ public sealed partial class UpdateCheckRun(
             Interlocked.Increment(ref _running);
 
             // The game is the one whose folder this is, read now: the user may switch before it ends.
-            run = RunAfterAsync(_current, modsDirectory, force, _game.GameId, _game.DisplayName ?? _game.GameId ?? string.Empty);
+            run = RunAfterAsync(_current, modsDirectory, force, game.GameId, game.DisplayName ?? game.GameId ?? string.Empty);
             _current = run;
             _currentFolder = modsDirectory;
             _currentForced = force;
@@ -80,32 +65,32 @@ public sealed partial class UpdateCheckRun(
 
             ModUpdateReport? report = null;
 
-            await _work.RunAsync(
-                _text[nameof(Strings.Mods_Updates_Heading)],
+            await work.RunAsync(
+                text[nameof(Strings.Mods_Updates_Heading)],
                 async ct =>
                 {
                     try
                     {
-                        report = await _checker.CheckAsync(modsDirectory, force, cancellationToken: ct).ConfigureAwait(true);
+                        report = await checker.CheckAsync(modsDirectory, force, cancellationToken: ct).ConfigureAwait(true);
                     }
                     catch (Exception ex) when (ex is GameBananaException or ModOperationException)
                     {
                         // An outage never blocks mod management: a warning, and nothing more.
-                        _notifications.Add(
-                            NotificationSeverity.Warning, _text[nameof(Strings.Mods_Updates_Heading)], ex.Message);
+                        notifications.Add(
+                            NotificationSeverity.Warning, text[nameof(Strings.Mods_Updates_Heading)], ex.Message);
                         return;
                     }
 
-                    _notifications.ReportUpdates(_text, report, gameName, new AsyncRelayCommand(() =>
+                    notifications.ReportUpdates(text, report, gameName, new AsyncRelayCommand(() =>
                     {
-                        _showMods(gameId);
+                        showMods(gameId);
                         return Task.CompletedTask;
                     }));
 
                     // The marks are in each mod's metadata, which the watcher ignores, so rescan.
                     if (report.Checked.Count > 0)
                     {
-                        await _rescan(ct).ConfigureAwait(true);
+                        await rescan(ct).ConfigureAwait(true);
                     }
                 },
                 CancellationToken.None).ConfigureAwait(true);

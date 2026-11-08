@@ -1,8 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Io;
-using Xxsm.Packs.GameBanana;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One mod with a newer version on GameBanana on the Mods page, with a way to take it off.</summary>
@@ -14,16 +9,11 @@ public sealed partial class ModUpdateRowViewModel(
     Action<string> goTo,
     Func<string, Task> update) : ObservableObject
 {
-    private readonly IUrlLauncher _urls = urls;
-    private readonly IModUpdateChecker _checker = checker;
-    private readonly Func<Task> _refresh = refresh;
-    private readonly Action<string> _goTo = goTo;
-    private readonly Func<string, Task> _update = update;
 
     /// <summary>Downloads the newer version and shows what it changes, to confirm.</summary>
     /// <returns>A task that completes when the list of changes, or the reason, is on screen.</returns>
     [RelayCommand]
-    public Task UpdateAsync() => _update(Status.ModFolder);
+    public Task UpdateAsync() => update(Status.ModFolder);
 
     /// <summary>What the last check concluded.</summary>
     public ModUpdateStatus Status { get; } = status;
@@ -42,17 +32,17 @@ public sealed partial class ModUpdateRowViewModel(
 
     /// <summary>Goes to the mod: its character's page, with it selected.</summary>
     [RelayCommand]
-    public void GoTo() => _goTo(Status.ModFolder);
+    public void GoTo() => goTo(Status.ModFolder);
 
     /// <summary>Opens the mod's GameBanana page in the browser.</summary>
     [RelayCommand]
-    public Task OpenPageAsync() => _urls.OpenAsync(Status.PageUrl.AbsoluteUri, CancellationToken.None);
+    public Task OpenPageAsync() => urls.OpenAsync(Status.PageUrl.AbsoluteUri, CancellationToken.None);
 
     /// <summary>Agrees that the installed version is current, and takes the row off the list.</summary>
     [RelayCommand]
     public async Task DismissAsync()
     {
-        await _checker.AcceptAsync(Status.ModFolder).ConfigureAwait(true);
-        await _refresh().ConfigureAwait(true);
+        await checker.AcceptAsync(Status.ModFolder).ConfigureAwait(true);
+        await refresh().ConfigureAwait(true);
     }
 }

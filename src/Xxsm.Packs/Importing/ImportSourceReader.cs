@@ -1,8 +1,3 @@
-using System.Globalization;
-using System.Text;
-using System.Text.Json;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Packs.Importing;
 
 /// <summary>Reads JASM's <c>.JASM_ModConfig.json</c> and XX-Mod-Manager's <c>mod.json</c> into details.</summary>

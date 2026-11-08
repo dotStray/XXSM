@@ -1,5 +1,3 @@
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>The naming rules of a 3DMigoto Mods folder, the <c>DISABLED_</c> prefix above all.</summary>

@@ -1,7 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Desktop.Services;
 using Xxsm.Packs.Overlays;
 
 namespace Xxsm.Desktop.ViewModels;
@@ -29,13 +25,8 @@ public sealed partial class CaughtUpCorrectionsViewModel(
     INotificationService notifications,
     ViewModelWorkRunner runner,
     ITextCatalogue text,
-    Func<CancellationToken, Task> reload) : ObservableObject
+    Func<CancellationToken, Task> reload) : ObservableState
 {
-    private readonly IOverlayRedundancy _redundancy = redundancy;
-    private readonly INotificationService _notifications = notifications;
-    private readonly ViewModelWorkRunner _runner = runner;
-    private readonly ITextCatalogue _text = text;
-    private readonly Func<CancellationToken, Task> _reload = reload;
 
     private string? _packDirectory;
 
@@ -57,11 +48,11 @@ public sealed partial class CaughtUpCorrectionsViewModel(
     public ObservableCollection<CaughtUpCorrectionViewModel> Corrections { get; } = [];
 
     /// <summary>"My Game 26.10.1 now does what your corrections to 3 characters did."</summary>
-    public string SummaryText => _text.Format(
+    public string SummaryText => text.Format(
         nameof(Strings.CaughtUp_Summary),
         GameName ?? string.Empty,
         Xxsm.Packs.Registry.PackVersionText.Display(PackVersion),
-        _text.Characters(Corrections.Count));
+        text.Characters(Corrections.Count));
 
     /// <summary>How many are ticked.</summary>
     public int SelectedCount => Corrections.Count(c => c.IsSelected);
@@ -71,8 +62,8 @@ public sealed partial class CaughtUpCorrectionsViewModel(
 
     /// <summary>"Clear 3 corrections", or that nothing is ticked.</summary>
     public string ClearText => SelectedCount == 0
-        ? _text[nameof(Strings.CaughtUp_ClearNone)]
-        : _text.Format(nameof(Strings.CaughtUp_Clear), _text.Characters(SelectedCount));
+        ? text[nameof(Strings.CaughtUp_ClearNone)]
+        : text.Format(nameof(Strings.CaughtUp_Clear), text.Characters(SelectedCount));
 
     /// <summary>Compares the user's corrections with a pack just installed, showing the offer if any match.</summary>
     /// <param name="gameId">The game.</param>
@@ -85,7 +76,7 @@ public sealed partial class CaughtUpCorrectionsViewModel(
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
         ArgumentException.ThrowIfNullOrWhiteSpace(packDirectory);
 
-        var report = await _redundancy.FindAsync(gameId, packDirectory, cancellationToken).ConfigureAwait(true);
+        var report = await redundancy.FindAsync(gameId, packDirectory, cancellationToken).ConfigureAwait(true);
 
         Clear();
 
@@ -133,25 +124,25 @@ public sealed partial class CaughtUpCorrectionsViewModel(
         var names = Corrections.Where(c => c.IsSelected).Select(c => c.InternalName).ToList();
         var title = GameName ?? gameId;
 
-        return _runner.RunAsync(
-            _text[nameof(Strings.CaughtUp_Heading)],
+        return runner.RunAsync(
+            text[nameof(Strings.CaughtUp_Heading)],
             async ct =>
             {
-                var result = await _redundancy.ClearAsync(gameId, directory, names, ct).ConfigureAwait(true);
+                var result = await redundancy.ClearAsync(gameId, directory, names, ct).ConfigureAwait(true);
 
                 Dismiss();
 
-                _notifications.Add(
+                notifications.Add(
                     NotificationSeverity.Information,
                     title,
                     result.Kept.Count == 0
-                        ? _text.Format(nameof(Strings.CaughtUp_Cleared), _text.Characters(result.Cleared.Count))
-                        : _text.Format(
+                        ? text.Format(nameof(Strings.CaughtUp_Cleared), text.Characters(result.Cleared.Count))
+                        : text.Format(
                             nameof(Strings.CaughtUp_ClearedSomeKept),
-                            _text.Characters(result.Cleared.Count),
-                            _text.Characters(result.Kept.Count)));
+                            text.Characters(result.Cleared.Count),
+                            text.Characters(result.Kept.Count)));
 
-                await _reload(ct).ConfigureAwait(true);
+                await reload(ct).ConfigureAwait(true);
             },
             CancellationToken.None);
     }
@@ -180,10 +171,5 @@ public sealed partial class CaughtUpCorrectionsViewModel(
     private void OnRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Raise();
 
     private void Raise()
-    {
-        OnPropertyChanged(nameof(SummaryText));
-        OnPropertyChanged(nameof(SelectedCount));
-        OnPropertyChanged(nameof(CanClear));
-        OnPropertyChanged(nameof(ClearText));
-    }
+    => OnPropertiesChanged(nameof(SummaryText), nameof(SelectedCount), nameof(CanClear), nameof(ClearText));
 }

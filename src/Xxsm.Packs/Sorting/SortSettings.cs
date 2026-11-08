@@ -1,5 +1,3 @@
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>The measured constants the auto-sort algorithm is tuned by, each overridable.</summary>

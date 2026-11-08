@@ -1,36 +1,4 @@
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Sorting;
-
 namespace Xxsm.Packs.Importing;
-
-/// <summary>Brings in what JASM or XX-Mod-Manager knew about a Mods folder's mods.</summary>
-/// <remarks>Writes only each mod's <c>.xxsm/mod.json</c>, and only fills fields XXSM has nothing in.</remarks>
-public interface IModImporter
-{
-    /// <summary>Finds every mod with another manager's details and works out what bringing them in changes.</summary>
-    /// <param name="modsDirectory">The Mods folder, searched a few levels deep.</param>
-    /// <param name="data">The merged pack and overlay, which says what each character tag means.</param>
-    /// <param name="characterChoices">The user's answers for tags that name no known character: tag to internal
-    /// name, ignoring case.</param>
-    /// <param name="compareHashes">Whether to read each tagged mod's hashes to find disagreements. Slower.</param>
-    /// <param name="cancellationToken">Cancels the search.</param>
-    /// <exception cref="ModOperationException">The Mods folder does not exist.</exception>
-    Task<ModImportPlan> PlanAsync(
-        string modsDirectory,
-        GameData data,
-        IReadOnlyDictionary<string, string>? characterChoices = null,
-        bool compareHashes = true,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Writes the details the rows bring in.</summary>
-    /// <param name="rows">Rows from a plan. A row with nothing to fill, or a problem, is counted and skipped.</param>
-    /// <param name="cancellationToken">Cancels between mods; what was written stays written.</param>
-    Task<ModImportResult> ApplyAsync(IReadOnlyList<ModImportRow> rows, CancellationToken cancellationToken = default);
-}
 
 /// <summary>The default <see cref="IModImporter"/>.</summary>
 public sealed class ModImporter(
@@ -40,10 +8,7 @@ public sealed class ModImporter(
     ILogger logger) : IModImporter
 {
     private const int MaximumDepth = 4;
-
-    private readonly IModConfigStore _configs = configs;
     private readonly IModSignalExtractor _signals = signals;
-    private readonly IModSorter _sorter = sorter;
     private readonly ILogger _logger = logger.ForContext<ModImporter>();
 
     /// <inheritdoc />
@@ -114,7 +79,7 @@ public sealed class ModImporter(
             try
             {
                 // Checked again at write time: the user may have filled a field in the app since.
-                var before = await _configs.ReadAsync(row.ModFolder, cancellationToken).ConfigureAwait(false);
+                var before = await configs.ReadAsync(row.ModFolder, cancellationToken).ConfigureAwait(false);
 
                 if (before is not null && ReferenceEquals(Merge(before, row, isNew: false), before))
                 {
@@ -122,7 +87,7 @@ public sealed class ModImporter(
                     continue;
                 }
 
-                await _configs
+                await configs
                     .UpdateAsync(row.ModFolder, config => Merge(config, row, isNew: before is null), cancellationToken)
                     .ConfigureAwait(false);
 
@@ -206,7 +171,7 @@ public sealed class ModImporter(
 
         try
         {
-            existing = await _configs.ReadAsync(folder, cancellationToken).ConfigureAwait(false);
+            existing = await configs.ReadAsync(folder, cancellationToken).ConfigureAwait(false);
         }
         catch (ModOperationException ex)
         {
@@ -247,7 +212,7 @@ public sealed class ModImporter(
             return null;
         }
 
-        var decision = _sorter.Sort(index, signals, new SortRequest(null, name));
+        var decision = sorter.Sort(index, signals, new SortRequest(null, name));
 
         if (decision.DecidedBy != SortDecidedBy.Hash || decision.VariantId is not { } variantId ||
             data.Find(variantId) is not { } hashed)
@@ -293,23 +258,11 @@ public sealed class ModImporter(
         }
 
         var matches = data.Variants
-            .Where(variant => Names(variant).Any(candidate =>
+            .Where(variant => VariantNames.All(variant).Any(candidate =>
                 string.Equals(SortName.Normalize(candidate), wanted, StringComparison.Ordinal)))
             .ToList();
 
         return (matches.Count == 1 ? matches[0] : null, false, false);
-    }
-
-    private static IEnumerable<string> Names(MergedVariant variant)
-    {
-        yield return variant.InternalName;
-        yield return variant.DisplayName;
-        yield return variant.ModFilesName;
-
-        foreach (var alias in variant.Aliases)
-        {
-            yield return alias;
-        }
     }
 
     private static List<string> Fills(ImportedDetails details, ModConfig? existing, string modName, MergedVariant? character, bool toOthers)

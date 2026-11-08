@@ -1,12 +1,3 @@
-using System.Globalization;
-using System.Text.Json;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Overlays;
-using Xxsm.Packs.Registry;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Installation;
 
 /// <summary>The default <see cref="IInstalledPacks"/>; each version folder goes to the trash on its own.</summary>
@@ -20,13 +11,8 @@ public sealed class InstalledPacks(
     ILogger logger) : IInstalledPacks
 {
     private const string RecordsDirectoryName = "removed-packs";
-
-    private readonly IPackInstaller _installer = installer;
     private readonly IPackPreferencesStore _preferences = preferences;
-    private readonly IOverlayStore _overlays = overlays;
-    private readonly ITrashService _trash = trash;
     private readonly IAppPaths _paths = paths;
-    private readonly TimeProvider _time = time;
     private readonly ILogger _logger = logger.ForContext<InstalledPacks>();
 
     /// <inheritdoc />
@@ -83,7 +69,7 @@ public sealed class InstalledPacks(
             GameId = gameId,
             DisplayName = version.DisplayName,
             PackVersion = version.PackVersion,
-            RemovedAt = _time.GetUtcNow(),
+            RemovedAt = time.GetUtcNow(),
             Trashed = trashed,
             PinnedVersion = clearedPin,
         };
@@ -115,7 +101,7 @@ public sealed class InstalledPacks(
 
         if (withCorrections)
         {
-            targets.AddRange(new[] { _overlays.GetOverlayPath(gameId), _overlays.GetBackupPath(gameId) }.Where(File.Exists));
+            targets.AddRange(new[] { overlays.GetOverlayPath(gameId), overlays.GetBackupPath(gameId) }.Where(File.Exists));
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -134,7 +120,7 @@ public sealed class InstalledPacks(
         {
             GameId = gameId,
             DisplayName = installed[0].DisplayName,
-            RemovedAt = _time.GetUtcNow(),
+            RemovedAt = time.GetUtcNow(),
             Trashed = trashed,
             CorrectionsRemoved = withCorrections && trashed.Count > installed.Count,
             PinnedVersion = pinned,
@@ -172,7 +158,7 @@ public sealed class InstalledPacks(
 
             try
             {
-                restored.Add(await _trash.RestoreAsync(item, cancellationToken).ConfigureAwait(false));
+                restored.Add(await trash.RestoreAsync(item, cancellationToken).ConfigureAwait(false));
                 _logger.Information("Put back {Path} from the trash", item.OriginalPath);
             }
             catch (ModOperationException ex)
@@ -243,10 +229,10 @@ public sealed class InstalledPacks(
             return [];
         }
 
-        var cutoff = _time.GetUtcNow() - TimeSpan.FromDays(days);
+        var cutoff = time.GetUtcNow() - TimeSpan.FromDays(days);
         var due = new List<OldPackVersion>();
 
-        var games = (await _installer.ListInstalledAsync(cancellationToken).ConfigureAwait(false))
+        var games = (await installer.ListInstalledAsync(cancellationToken).ConfigureAwait(false))
             .Where(p => gameId is null || string.Equals(p.GameId, gameId, StringComparison.OrdinalIgnoreCase))
             .GroupBy(p => p.GameId, StringComparer.OrdinalIgnoreCase);
 
@@ -319,7 +305,7 @@ public sealed class InstalledPacks(
     /// <inheritdoc />
     public IReadOnlyList<string> FindLeftovers()
     {
-        var cutoff = _time.GetUtcNow().UtcDateTime - LeftoverAge;
+        var cutoff = time.GetUtcNow().UtcDateTime - LeftoverAge;
         var found = new List<string>();
 
         void Take(IEnumerable<string> folders)
@@ -367,7 +353,7 @@ public sealed class InstalledPacks(
 
             try
             {
-                var trashed = await _trash.TrashAsync(folder, _paths.DataDirectory, cancellationToken).ConfigureAwait(false);
+                var trashed = await trash.TrashAsync(folder, _paths.DataDirectory, cancellationToken).ConfigureAwait(false);
                 removed.Add(folder);
 
                 _logger.Information(
@@ -388,7 +374,7 @@ public sealed class InstalledPacks(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
 
-        return File.Exists(_overlays.GetOverlayPath(gameId)) || File.Exists(_overlays.GetBackupPath(gameId));
+        return File.Exists(overlays.GetOverlayPath(gameId)) || File.Exists(overlays.GetBackupPath(gameId));
     }
 
     /// <inheritdoc />
@@ -421,7 +407,7 @@ public sealed class InstalledPacks(
 
     private async Task<List<InstalledPack>> InstalledAsync(string gameId, CancellationToken cancellationToken) =>
     [
-        .. (await _installer.ListInstalledAsync(cancellationToken).ConfigureAwait(false))
+        .. (await installer.ListInstalledAsync(cancellationToken).ConfigureAwait(false))
             .Where(p => string.Equals(p.GameId, gameId, StringComparison.OrdinalIgnoreCase)),
     ];
 
@@ -447,7 +433,7 @@ public sealed class InstalledPacks(
         {
             foreach (var path in paths)
             {
-                trashed.Add(await _trash.TrashAsync(path, _paths.DataDirectory, CancellationToken.None).ConfigureAwait(false));
+                trashed.Add(await trash.TrashAsync(path, _paths.DataDirectory, CancellationToken.None).ConfigureAwait(false));
             }
         }
         catch (Exception ex) when (ex is ModOperationException or IOException or UnauthorizedAccessException)
@@ -456,7 +442,7 @@ public sealed class InstalledPacks(
             {
                 try
                 {
-                    await _trash.RestoreAsync(item, CancellationToken.None).ConfigureAwait(false);
+                    await trash.RestoreAsync(item, CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (ModOperationException restoreError)
                 {

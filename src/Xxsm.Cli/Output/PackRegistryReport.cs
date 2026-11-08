@@ -1,6 +1,3 @@
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Cli.Output;
 
 /// <summary>One published version of a pack, as <c>xxsm pack list</c> reports it.</summary>
@@ -147,10 +144,8 @@ public sealed record PackRemovalReport(
     IReadOnlyList<PackTrashedReport> Trashed,
     string? Record);
 
-/// <summary>An item <c>xxsm pack restore</c> left in the trash.</summary>
-/// <param name="Path">Where it was to go back to.</param>
-/// <param name="Reason">Why it stayed.</param>
-public sealed record PackRestoreSkipReport(string Path, string Reason);
+// SkipReport (a mod a character or pack restore could not move back)
+// moved to CharacterReport.cs as the shared SkipReport.
 
 /// <summary>What <c>xxsm pack restore</c> put back.</summary>
 /// <param name="GameId">The game.</param>
@@ -160,7 +155,7 @@ public sealed record PackRestoreSkipReport(string Path, string Reason);
 public sealed record PackRestoreReport(
     string GameId,
     IReadOnlyList<string> Restored,
-    IReadOnlyList<PackRestoreSkipReport> Skipped,
+    IReadOnlyList<SkipReport> Skipped,
     bool Complete);
 
 /// <summary>What <c>xxsm pack keep</c> changed.</summary>

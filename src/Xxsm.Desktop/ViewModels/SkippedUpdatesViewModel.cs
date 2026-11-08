@@ -1,10 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Packs.Characters;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One field a pack update would have changed, and did not.</summary>
@@ -67,10 +60,10 @@ public sealed class SkippedVariantViewModel
         InternalName = skipped.InternalName;
         DisplayName = skipped.DisplayName is { Length: > 0 } name ? name : skipped.InternalName;
 
-        foreach (var change in skipped.Changes)
-        {
-            Fields.Add(new SkippedFieldViewModel(skipped.InternalName, change, text));
-        }
+        CollectionItems.Append(
+            Fields,
+            skipped.Changes,
+            change => new SkippedFieldViewModel(skipped.InternalName, change, text));
     }
 
     /// <summary>The variant's id.</summary>
@@ -90,14 +83,8 @@ public sealed partial class SkippedUpdatesViewModel(
     ISkippedUpdatesStore store,
     ViewModelWorkRunner work,
     ITextCatalogue text,
-    Func<CancellationToken, Task> reload) : ObservableObject
+    Func<CancellationToken, Task> reload) : ObservableState
 {
-    private readonly GameContext _game = game;
-    private readonly ICharacterEditor _characters = characters;
-    private readonly ISkippedUpdatesStore _store = store;
-    private readonly ViewModelWorkRunner _work = work;
-    private readonly ITextCatalogue _text = text;
-    private readonly Func<CancellationToken, Task> _reload = reload;
 
     /// <summary>Whether the review is on screen.</summary>
     [ObservableProperty]
@@ -119,12 +106,12 @@ public sealed partial class SkippedUpdatesViewModel(
     public ObservableCollection<SkippedVariantViewModel> Variants { get; } = [];
 
     /// <summary>The panel's title.</summary>
-    public string Heading => _text[nameof(Strings.SkippedUpdates_Heading)];
+    public string Heading => text[nameof(Strings.SkippedUpdates_Heading)];
 
     /// <summary>What happened, in one line.</summary>
-    public string SummaryText => _text.Format(
+    public string SummaryText => text.Format(
         nameof(Strings.SkippedUpdates_Summary),
-        _text.Characters(Variants.Count),
+        text.Characters(Variants.Count),
         PackVersionText.Display(PackVersion));
 
     /// <summary>Whether there is anything to show.</summary>
@@ -135,16 +122,16 @@ public sealed partial class SkippedUpdatesViewModel(
 
     /// <summary>The label on the button that takes them.</summary>
     public string TakeText => SelectedCount == 0
-        ? _text[nameof(Strings.SkippedUpdates_TakeNone)]
-        : _text.Format(nameof(Strings.SkippedUpdates_Take), _text.Fields(SelectedCount));
+        ? text[nameof(Strings.SkippedUpdates_TakeNone)]
+        : text.Format(nameof(Strings.SkippedUpdates_Take), text.Fields(SelectedCount));
 
     /// <summary>Whether these changes belong to the selected game; only then can a field be taken.</summary>
     public bool IsForSelectedGame =>
         GameId is not { Length: > 0 } shown
-        || string.Equals(shown, _game.GameId, StringComparison.OrdinalIgnoreCase);
+        || string.Equals(shown, game.GameId, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The line shown when the review belongs to a game that is not selected.</summary>
-    public string OtherGameText => _text.Format(
+    public string OtherGameText => text.Format(
         nameof(Strings.SkippedUpdates_OtherGame),
         GameName is { Length: > 0 } name ? name : GameId ?? string.Empty);
 
@@ -171,7 +158,7 @@ public sealed partial class SkippedUpdatesViewModel(
 
         foreach (var variant in skipped)
         {
-            var group = new SkippedVariantViewModel(variant, _text);
+            var group = new SkippedVariantViewModel(variant, text);
 
             foreach (var entry in group.Fields)
             {
@@ -190,7 +177,7 @@ public sealed partial class SkippedUpdatesViewModel(
     [RelayCommand]
     private Task TakeSelectedAsync()
     {
-        if (_game.Data is not { } data || SelectedCount == 0)
+        if (game.Data is not { } data || SelectedCount == 0)
         {
             return Task.CompletedTask;
         }
@@ -202,19 +189,19 @@ public sealed partial class SkippedUpdatesViewModel(
             .Where(pair => pair.Fields.Count > 0)
             .ToList();
 
-        return _work.RunAsync(
+        return work.RunAsync(
             Heading,
             async ct =>
             {
                 foreach (var (internalName, fields) in byVariant)
                 {
-                    await _characters.ResetAsync(data, internalName, fields, ct).ConfigureAwait(true);
+                    await characters.ResetAsync(data, internalName, fields, ct).ConfigureAwait(true);
                 }
 
                 await RecordRemainingAsync(ct).ConfigureAwait(true);
 
                 Dismiss();
-                await _reload(ct).ConfigureAwait(true);
+                await reload(ct).ConfigureAwait(true);
             },
             CancellationToken.None);
     }
@@ -254,7 +241,7 @@ public sealed partial class SkippedUpdatesViewModel(
             .Where(update => update.Changes.Count > 0)
             .ToList();
 
-        return _store.SaveAsync(
+        return store.SaveAsync(
             new SkippedUpdateRecord
             {
                 GameId = gameId,
@@ -282,22 +269,15 @@ public sealed partial class SkippedUpdatesViewModel(
     {
         if (e.PropertyName == nameof(SkippedFieldViewModel.IsSelected))
         {
-            OnPropertyChanged(nameof(SelectedCount));
-            OnPropertyChanged(nameof(TakeText));
-            OnPropertyChanged(nameof(CanTake));
+            OnPropertiesChanged(nameof(SelectedCount), nameof(TakeText), nameof(CanTake));
         }
     }
 
     private void Raise()
     {
-        OnPropertyChanged(nameof(SummaryText));
-        OnPropertyChanged(nameof(IsForSelectedGame));
-        OnPropertyChanged(nameof(IsOtherGame));
-        OnPropertyChanged(nameof(OtherGameText));
-        OnPropertyChanged(nameof(HasVariants));
-        OnPropertyChanged(nameof(SelectedCount));
-        OnPropertyChanged(nameof(TakeText));
-        OnPropertyChanged(nameof(CanTake));
+        OnPropertiesChanged(
+            nameof(SummaryText), nameof(IsForSelectedGame), nameof(IsOtherGame), nameof(OtherGameText),
+            nameof(HasVariants), nameof(SelectedCount), nameof(TakeText), nameof(CanTake));
     }
 
     partial void OnPackVersionChanged(string? value) => OnPropertyChanged(nameof(SummaryText));
@@ -305,10 +285,5 @@ public sealed partial class SkippedUpdatesViewModel(
     partial void OnGameNameChanged(string? value) => OnPropertyChanged(nameof(OtherGameText));
 
     partial void OnGameIdChanged(string? value)
-    {
-        OnPropertyChanged(nameof(IsForSelectedGame));
-        OnPropertyChanged(nameof(IsOtherGame));
-        OnPropertyChanged(nameof(OtherGameText));
-        OnPropertyChanged(nameof(CanTake));
-    }
+    => OnPropertiesChanged(nameof(IsForSelectedGame), nameof(IsOtherGame), nameof(OtherGameText), nameof(CanTake));
 }

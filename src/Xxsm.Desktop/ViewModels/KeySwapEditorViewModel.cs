@@ -1,11 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core;
-using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One editable line of a key binding.</summary>
@@ -62,10 +54,8 @@ public sealed class KeySwapSectionViewModel
 }
 
 /// <summary>A mod's key bindings in its detail pane, edited in place and saved by the pane's own Save.</summary>
-public sealed partial class KeySwapEditorViewModel(IKeySwapService keys, ITextCatalogue text) : ObservableObject
+public sealed partial class KeySwapEditorViewModel(IKeySwapService keys, ITextCatalogue text) : ObservableState
 {
-    private readonly IKeySwapService _keys = keys;
-    private readonly ITextCatalogue _text = text;
     private int _version;
     private readonly Lock _showGate = new();
 
@@ -91,8 +81,8 @@ public sealed partial class KeySwapEditorViewModel(IKeySwapService keys, ITextCa
 
     /// <summary>The button under the list: <em>Show all 7 keys</em>, or <em>Show fewer</em>.</summary>
     public string ShowAllText => ShowAll
-        ? _text[nameof(Strings.Keys_ShowFewer)]
-        : _text.Format(nameof(Strings.Keys_ShowAll), _text.Keys(Sections.Count));
+        ? text[nameof(Strings.Keys_ShowFewer)]
+        : text.Format(nameof(Strings.Keys_ShowAll), text.Keys(Sections.Count));
 
     /// <summary>Draws every binding, or the first few again.</summary>
     [RelayCommand]
@@ -102,15 +92,9 @@ public sealed partial class KeySwapEditorViewModel(IKeySwapService keys, ITextCa
 
     private void RefreshShown()
     {
-        ShownSections.Clear();
+        CollectionItems.Replace(ShownSections, () => ShowAll ? Sections : Sections.Take(ShownAtFirst));
 
-        foreach (var section in ShowAll ? Sections : Sections.Take(ShownAtFirst))
-        {
-            ShownSections.Add(section);
-        }
-
-        OnPropertyChanged(nameof(HasMore));
-        OnPropertyChanged(nameof(ShowAllText));
+        OnPropertiesChanged(nameof(HasMore), nameof(ShowAllText));
     }
 
     /// <summary>INIs that could not be read, each as a sentence.</summary>
@@ -140,7 +124,7 @@ public sealed partial class KeySwapEditorViewModel(IKeySwapService keys, ITextCa
         {
             try
             {
-                read = await _keys.ReadAsync(modFolder, cancellationToken).ConfigureAwait(true);
+                read = await keys.ReadAsync(modFolder, cancellationToken).ConfigureAwait(true);
             }
             catch (ModOperationException ex)
             {
@@ -196,7 +180,7 @@ public sealed partial class KeySwapEditorViewModel(IKeySwapService keys, ITextCa
             return;
         }
 
-        await _keys.WriteAsync(folder, Edits(), cancellationToken).ConfigureAwait(true);
+        await keys.WriteAsync(folder, Edits(), cancellationToken).ConfigureAwait(true);
         await LoadAsync(folder, sameMod: true, cancellationToken).ConfigureAwait(true);
     }
 
@@ -231,21 +215,16 @@ public sealed partial class KeySwapEditorViewModel(IKeySwapService keys, ITextCa
             Sections.Add(new KeySwapSectionViewModel(section, fields));
         }
 
-        foreach (var problem in read?.Problems ?? [])
-        {
-            Problems.Add(problem);
-        }
+        CollectionItems.Append(Problems, read?.Problems ?? []);
 
         RefreshShown();
-        OnPropertyChanged(nameof(HasBindings));
-        OnPropertyChanged(nameof(HasProblems));
-        OnPropertyChanged(nameof(IsDirty));
+        OnPropertiesChanged(nameof(HasBindings), nameof(HasProblems), nameof(IsDirty));
     }
 
     private string Label(KeySwapField line) => line.Kind switch
     {
-        KeySwapFieldKind.Key => _text[nameof(Strings.Keys_Key)],
-        KeySwapFieldKind.Back => _text[nameof(Strings.Keys_Back)],
+        KeySwapFieldKind.Key => text[nameof(Strings.Keys_Key)],
+        KeySwapFieldKind.Back => text[nameof(Strings.Keys_Back)],
         _ => line.Name,
     };
 

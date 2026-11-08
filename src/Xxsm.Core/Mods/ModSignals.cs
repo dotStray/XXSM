@@ -1,5 +1,3 @@
-using Xxsm.Core.Diagnostics;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>Everything a mod folder says about which character it is for: evidence, not a decision.</summary>

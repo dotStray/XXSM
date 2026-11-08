@@ -102,7 +102,7 @@
           <RadioButton GroupName="installGrouping" IsChecked="{Binding InstallSeparately}"
                        Content="{Binding SeparatelyText}" />
         </WrapPanel>
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding GroupingReason}" />
+        <TextBlock Classes="muted hint" Text="{Binding GroupingReason}" />
       </StackPanel>
 
       <!-- The download itself: how much has arrived, how fast, how much longer. First in the panel while it runs. -->
@@ -112,7 +112,7 @@
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Grid.Column="0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                        Text="{Binding DownloadName}" />
-            <TextBlock Grid.Column="1" Classes="muted" FontSize="12"
+            <TextBlock Grid.Column="1" Classes="muted hint"
                        Text="{Binding DownloadProgressText}" />
           </Grid>
 
@@ -122,10 +122,10 @@
                        AutomationProperties.Name="{DynamicResource Text.ModInstall_Downloading}" />
 
           <StackPanel Orientation="Horizontal" Spacing="12">
-            <TextBlock Classes="muted" FontSize="12"
+            <TextBlock Classes="muted hint"
                        IsVisible="{Binding DownloadRateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding DownloadRateText}" />
-            <TextBlock Classes="muted" FontSize="12"
+            <TextBlock Classes="muted hint"
                        IsVisible="{Binding DownloadRemainingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding DownloadRemainingText}" />
           </StackPanel>
@@ -150,14 +150,14 @@
 
         <!-- Every download running or waiting to be installed: the rows the Mods page draws. -->
         <Panel IsVisible="{Binding IsListingDownloads}">
-          <TextBlock Classes="muted" TextWrapping="Wrap"
+          <TextBlock Classes="muted"
                      IsVisible="{Binding DownloadList.HasNoCurrent, FallbackValue={x:True}}"
                      Text="{DynamicResource Text.Downloads_NoneCurrent}" />
           <ScrollViewer>
             <ItemsControl DataContext="{Binding DownloadList}" ItemsSource="{Binding CurrentRows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DownloadRowViewModel">
-                  <panels:DownloadRowView OffersShow="False" />
+                  <panels:DownloadRowView OffersShow="{Binding IsUpdate}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -177,7 +177,7 @@
                     Command="{Binding SubmitAddressCommand}"
                     Content="{DynamicResource Text.GameBanana_Prompt_Fetch}" />
           </Grid>
-          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+          <TextBlock Classes="muted hint"
                      IsVisible="{Binding AddressProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                      Text="{Binding AddressProblem}" />
           <!-- No Mods folder: the same way to one the Mods page offers. -->
@@ -203,7 +203,7 @@
 
         <!-- The mod is already installed: each copy has a way to it, and Download anyway sits where Install would. -->
         <StackPanel Spacing="10" VerticalAlignment="Top" IsVisible="{Binding IsAlreadyInstalled}">
-          <TextBlock Classes="muted" TextWrapping="Wrap"
+          <TextBlock Classes="muted"
                      Text="{DynamicResource Text.GameBanana_Already_Body}" />
           <ItemsControl ItemsSource="{Binding InstalledCopies}">
             <ItemsControl.ItemTemplate>
@@ -215,9 +215,9 @@
                                  TextTrimming="CharacterEllipsis"
                                  Text="{Binding DisplayName}" />
                       <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis"
+                        <TextBlock Classes="muted hint" TextTrimming="CharacterEllipsis"
                                    Text="{Binding FolderName}" />
-                        <TextBlock Classes="muted" FontSize="12" Text="{Binding WhereText}" />
+                        <TextBlock Classes="muted hint" Text="{Binding WhereText}" />
                       </StackPanel>
                     </StackPanel>
                     <Button Grid.Column="1" VerticalAlignment="Center"
@@ -234,7 +234,7 @@
         <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}">
           <TextBlock Classes="subheading" HorizontalAlignment="Center"
                      Text="{DynamicResource Text.ModInstall_Empty_Heading}" />
-          <TextBlock Classes="muted" HorizontalAlignment="Center" TextWrapping="Wrap"
+          <TextBlock Classes="muted" HorizontalAlignment="Center"
                      Text="{DynamicResource Text.ModInstall_Empty_Body}" />
         </StackPanel>
 
@@ -255,7 +255,7 @@
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                           <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                      Text="{Binding Candidate.Name}" />
-                          <TextBlock Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"
+                          <TextBlock Classes="muted caption" TextTrimming="CharacterEllipsis"
                                      IsVisible="{Binding HasRelativePath}"
                                      Text="{Binding RelativePath, Converter={x:Static paths:PathConverters.Display}}" />
                         </StackPanel>
@@ -281,9 +281,9 @@
                               </ContextMenu>
                             </Border.ContextMenu>
                             <Panel>
-                              <TextBlock Classes="muted" FontSize="11" Margin="16,0"
+                              <TextBlock Classes="muted caption" Margin="16,0"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         TextWrapping="Wrap" TextAlignment="Center"
+                                         TextAlignment="Center"
                                          IsVisible="{Binding !HasPreview}"
                                          Text="{DynamicResource Text.ModInstall_NoPreview}" />
                               <Image Source="{Binding PreviewImage}" IsVisible="{Binding HasPreview}"
@@ -300,7 +300,7 @@
                                      Foreground="{DynamicResource XxsmAccentBrush}"
                                      Text="{Binding DestinationText}" />
 
-                          <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                          <TextBlock Classes="muted caption"
                                      Text="{Binding Reason}" />
 
                           <TextBlock FontSize="11" TextWrapping="Wrap"
@@ -308,7 +308,7 @@
                                      IsVisible="{Binding IsUncertain}"
                                      Text="{Binding CertaintyText}" />
 
-                          <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                          <TextBlock Classes="muted caption"
                                      Text="{Binding DetailText}" />
                         </StackPanel>
 
@@ -372,7 +372,7 @@
                                       Command="{Binding FetchCommand}"
                                       Content="{DynamicResource Text.ModInstall_Url_Fetch}" />
                             </Grid>
-                            <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                            <TextBlock Classes="muted caption"
                                        IsVisible="{Binding FetchNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                        Text="{Binding FetchNote}" />
                           </StackPanel>
@@ -412,13 +412,13 @@
                                 <ItemsControl ItemsSource="{Binding Files}">
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="x:String">
-                                      <TextBlock Classes="muted" FontSize="11" Text="{Binding}"
+                                      <TextBlock Classes="muted caption" Text="{Binding}"
                                                  TextTrimming="CharacterEllipsis" />
                                     </DataTemplate>
                                   </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                               </ScrollViewer>
-                              <TextBlock Classes="muted" FontSize="11"
+                              <TextBlock Classes="muted caption"
                                          IsVisible="{Binding IsFileListTruncated}"
                                          Text="{Binding FileListTruncatedText}" />
                             </StackPanel>
@@ -434,11 +434,11 @@
 
             <!-- Warned before the installation instructions would be lost, not after. -->
             <StackPanel Spacing="4" IsVisible="{Binding HasStranded}">
-              <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding StrandedText}" />
+              <TextBlock Classes="muted caption" Text="{Binding StrandedText}" />
               <ItemsControl ItemsSource="{Binding StrandedFiles}" Margin="10,0,0,0">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <TextBlock Classes="muted" FontSize="11" Text="{Binding}"
+                    <TextBlock Classes="muted caption" Text="{Binding}"
                                TextTrimming="CharacterEllipsis" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

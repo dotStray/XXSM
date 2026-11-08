@@ -1,6 +1,3 @@
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Packs.GameBanana;
-
 namespace Xxsm.Desktop.Services;
 
 /// <summary>The one place an update check turns into a notice: one per check that found something new, never one per mod.</summary>

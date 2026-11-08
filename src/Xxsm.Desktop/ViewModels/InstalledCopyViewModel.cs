@@ -1,5 +1,3 @@
-using Xxsm.Packs.GameBanana;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One installed copy of a mod about to be downloaded again, on the install panel.</summary>

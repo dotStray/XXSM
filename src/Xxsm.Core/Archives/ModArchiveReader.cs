@@ -1,14 +1,8 @@
-using Serilog;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Core.Archives;
 
 /// <summary>The default <see cref="IModArchiveReader"/>, over SharpCompress.</summary>
 public sealed class ModArchiveReader(IAppPaths paths, ILogger logger) : IModArchiveReader
 {
-    private readonly IAppPaths _paths = paths;
     private readonly ILogger _logger = logger.ForContext<ModArchiveReader>();
 
     /// <summary>The folder under the cache an archive is unpacked into for installing.</summary>
@@ -30,9 +24,7 @@ public sealed class ModArchiveReader(IAppPaths paths, ILogger logger) : IModArch
 
         var limits = bounds ?? ArchiveBounds.Default;
 
-        var resolved = PathComparer.TryResolveExisting(archivePath, out var found)
-            ? found
-            : PathComparer.Normalize(Path.GetFullPath(archivePath));
+        var resolved = PathComparer.Resolve(archivePath);
 
         if (Directory.Exists(resolved))
         {
@@ -46,7 +38,7 @@ public sealed class ModArchiveReader(IAppPaths paths, ILogger logger) : IModArch
         }
 
         var staging = PathComparer.Normalize(Path.Combine(
-            _paths.CacheDirectory, StagingFolderName, Guid.NewGuid().ToString("N")));
+            paths.CacheDirectory, StagingFolderName, Guid.NewGuid().ToString("N")));
 
         Directory.CreateDirectory(staging);
 

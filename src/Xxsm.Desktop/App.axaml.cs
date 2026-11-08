@@ -1,15 +1,8 @@
 using System.Diagnostics;
-using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
-using Serilog;
-using Xxsm.Core;
 using Xxsm.Core.Hosting;
-using Xxsm.Core.Io;
-using Xxsm.Core.Settings;
-using Xxsm.Core.Text;
-using Xxsm.Desktop.ViewModels;
 using Xxsm.Desktop.Views;
 
 namespace Xxsm.Desktop;

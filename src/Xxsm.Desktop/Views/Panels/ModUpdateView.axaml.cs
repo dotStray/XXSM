@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>"Update this mod?" — the list of what an update changes, and the button that does it.</summary>

@@ -1,6 +1,4 @@
-using System.CommandLine;
 using Xxsm.Cli.Commands;
-using Xxsm.Core;
 
 namespace Xxsm.Cli;
 

@@ -1,6 +1,3 @@
-using System.Globalization;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>A picture the user chose for a mod: a file on disk, or image bytes from the clipboard.</summary>

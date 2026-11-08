@@ -1,9 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Mods;
-using Xxsm.Desktop.Services;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>What one use of the mod picker says and does.</summary>
@@ -28,7 +22,7 @@ internal sealed record ModPickerRequest(
     Func<Task>? Outside = null);
 
 /// <summary>Every mod in the Mods folder as tiles with their pictures, searchable, to choose one or several from.</summary>
-public sealed partial class ModPickerViewModel : ObservableObject, IDisposable
+public sealed partial class ModPickerViewModel : ObservableState, IDisposable
 {
     private readonly ITextCatalogue _text;
     private readonly IModThumbnailCache _thumbnails;
@@ -97,12 +91,9 @@ public sealed partial class ModPickerViewModel : ObservableObject, IDisposable
         SearchText = string.Empty;
         Filter();
         IsOpen = true;
-        OnPropertyChanged(nameof(Heading));
-        OnPropertyChanged(nameof(Body));
-        OnPropertyChanged(nameof(NothingText));
-        OnPropertyChanged(nameof(HasNoCandidates));
-        OnPropertyChanged(nameof(OutsideText));
-        OnPropertyChanged(nameof(HasOutside));
+        OnPropertiesChanged(
+            nameof(Heading), nameof(Body), nameof(NothingText), nameof(HasNoCandidates), nameof(OutsideText),
+            nameof(HasOutside));
         RefreshPicked();
 
         return ModTiles.LoadPicturesAsync(_thumbnails, _candidates, _pictures.Token);

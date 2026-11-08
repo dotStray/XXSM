@@ -1,5 +1,3 @@
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>Which file operation was performed on a mod.</summary>

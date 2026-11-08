@@ -1,8 +1,4 @@
-using System.CommandLine;
 using System.Runtime.InteropServices;
-using Xxsm.Cli.Output;
-using Xxsm.Core;
-using Xxsm.Core.Io;
 
 namespace Xxsm.Cli.Commands;
 
@@ -21,7 +17,7 @@ internal static class DiagnosticsCommand
 
             if (json)
             {
-                Console.Out.WriteLine(CliJson.Serialize(report));
+                CliJson.Write(report);
             }
             else
             {

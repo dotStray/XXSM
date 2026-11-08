@@ -61,10 +61,10 @@ public sealed record CharacterDeleteReport(
     IReadOnlyList<string> Notes,
     string? RestoreRecord);
 
-/// <summary>A mod <c>xxsm character restore</c> could not move back.</summary>
+/// <summary>A mod <c>xxsm character restore</c> or <c>xxsm pack restore</c> could not move back.</summary>
 /// <param name="Path">Where the mod was expected to be.</param>
 /// <param name="Reason">Why it stayed.</param>
-public sealed record CharacterRestoreSkipReport(string Path, string Reason);
+public sealed record SkipReport(string Path, string Reason);
 
 /// <summary>What undoing a character deletion did.</summary>
 /// <param name="InternalName">The character's id.</param>
@@ -78,7 +78,7 @@ public sealed record CharacterRestoreReport(
     string DisplayName,
     bool Complete,
     IReadOnlyList<string> RestoredMods,
-    IReadOnlyList<CharacterRestoreSkipReport> Skipped,
+    IReadOnlyList<SkipReport> Skipped,
     IReadOnlyList<string> Notes);
 
 /// <summary>One hash a paste or a mod yielded.</summary>

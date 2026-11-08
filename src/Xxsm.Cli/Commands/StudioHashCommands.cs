@@ -1,10 +1,4 @@
-using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core;
 using Xxsm.Core.Hashes;
-using Xxsm.Core.Text;
-using Xxsm.Packs.Studio;
 
 namespace Xxsm.Cli.Commands;
 
@@ -27,20 +21,14 @@ internal static class StudioHashCommands
     private static Command CreateShared()
     {
         var game = StudioCommand.GameArgument();
-        var characters = new Argument<string[]>("characters")
-        {
-            Description = "Only the hashes these families share, by any of their characters' internal names. All when none are given.",
-            Arity = ArgumentArity.ZeroOrMore,
-        };
+        var characters = CliOptions.Argument<string[]>("characters",
+            "Only the hashes these families share, by any of their characters' internal names. All when none are given.", arity: ArgumentArity.ZeroOrMore);
 
-        var command = new Command("shared", "List the hashes characters share, as the Problems panel's 'share N hashes' warnings count them.")
+        return new Command("shared", "List the hashes characters share, as the Problems panel's 'share N hashes' warnings count them.")
         {
             game, characters,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var draft = await StudioCommand.LoadAsync(provider, parse.GetValue(game)!, cancellationToken).ConfigureAwait(false);
 
             var groups = parse.GetValue(characters) is { Length: > 0 } named
@@ -74,8 +62,6 @@ internal static class StudioHashCommands
 
             return 0;
         });
-
-        return command;
     }
 
     /// <summary>"A and B", "A, B and C".</summary>
@@ -99,12 +85,10 @@ internal static class StudioHashCommands
     private static Command CreateWho()
     {
         var game = StudioCommand.GameArgument();
-        var hash = new Argument<string>("hash") { Description = "The hash." };
-        var command = new Command("who", "List every character that carries a hash.") { game, hash };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        var hash = CliOptions.Argument<string>("hash", "The hash.");
+        return new Command("who", "List every character that carries a hash.") { game, hash }
+            .SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var draft = await StudioCommand.LoadAsync(provider, parse.GetValue(game)!, cancellationToken).ConfigureAwait(false);
             var asked = parse.GetValue(hash)!;
             var carriers = HashSharing.Carriers(draft, asked);
@@ -126,20 +110,17 @@ internal static class StudioHashCommands
 
             return 0;
         });
-
-        return command;
     }
 
     private static Command CreateKeep()
     {
         var game = StudioCommand.GameArgument();
-        var keeper = new Argument<string>("character") { Description = "The character to keep them on. Its outfits keep theirs too." };
-        var hashes = new Option<string[]>("--hash") { Description = "A hash to keep on it only. May be given more than once.", AllowMultipleArgumentsPerToken = true };
-        var sharedWith = new Option<string[]>("--shared-with")
-        {
-            Description = "Every hash it shares with these characters, as 'shared' lists them. May be given more than once.",
-            AllowMultipleArgumentsPerToken = true,
-        };
+        var keeper = CliOptions.Argument<string>("character",
+            "The character to keep them on. Its outfits keep theirs too.");
+        var hashes = CliOptions.Option<string[]>("--hash",
+            "A hash to keep on it only. May be given more than once.", multiple: true);
+        var sharedWith = CliOptions.Option<string[]>("--shared-with",
+            "Every hash it shares with these characters, as 'shared' lists them. May be given more than once.", multiple: true);
 
         var command = new Command("keep", "Keep hashes on one character only: every other character outside its family loses them.")
         {
@@ -173,11 +154,9 @@ internal static class StudioHashCommands
     private static Command CreateIgnored()
     {
         var game = StudioCommand.GameArgument();
-        var command = new Command("ignored", "List the pack's hashes to ignore, and who carries each. 'unignore' takes one off.") { game };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        return new Command("ignored", "List the pack's hashes to ignore, and who carries each. 'unignore' takes one off.") { game }
+            .SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var draft = await StudioCommand.LoadAsync(provider, parse.GetValue(game)!, cancellationToken).ConfigureAwait(false);
 
             var entries = (draft.Hashes.IgnoredHashes ?? [])
@@ -214,18 +193,14 @@ internal static class StudioHashCommands
             Console.Out.WriteLine("Take one off with: xxsm studio hashes unignore <game> <hash>");
             return 0;
         });
-
-        return command;
     }
 
     private static Command CreateIgnore()
     {
         var game = StudioCommand.GameArgument();
-        var hashes = new Argument<string[]>("hashes") { Description = "The hashes.", Arity = ArgumentArity.OneOrMore };
-        var anyway = new Option<bool>("--anyway")
-        {
-            Description = "Ignore them even though characters would stop being found by their own hashes.",
-        };
+        var hashes = CliOptions.Argument<string[]>("hashes", "The hashes.", arity: ArgumentArity.OneOrMore);
+        var anyway = CliOptions.Option<bool>("--anyway",
+            "Ignore them even though characters would stop being found by their own hashes.");
 
         var command = new Command(
             "ignore",
@@ -285,7 +260,8 @@ internal static class StudioHashCommands
     private static Command CreateUnignore()
     {
         var game = StudioCommand.GameArgument();
-        var entries = new Argument<string[]>("entries") { Description = "The entries, as they are written on the list.", Arity = ArgumentArity.OneOrMore };
+        var entries = CliOptions.Argument<string[]>("entries",
+            "The entries, as they are written on the list.", arity: ArgumentArity.OneOrMore);
         var command = new Command("unignore", "Take entries off the pack's list of hashes to ignore, including ones that are not hashes at all.")
         {
             game, entries,
@@ -305,7 +281,8 @@ internal static class StudioHashCommands
     private static Command CreateDropUnclaimed()
     {
         var game = StudioCommand.GameArgument();
-        var name = new Argument<string>("name") { Description = "The internal name the hashes are filed under, which no character has." };
+        var name = CliOptions.Argument<string>("name",
+            "The internal name the hashes are filed under, which no character has.");
         var command = new Command("drop-unclaimed", "Delete the hashes filed under a name no character has. 'character add --internal-name' claims them instead.")
         {
             game, name,

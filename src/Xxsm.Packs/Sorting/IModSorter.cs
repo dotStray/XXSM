@@ -1,5 +1,3 @@
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>Everything about a mod not in its files: what the user already decided, and where it came from.</summary>

@@ -1,9 +1,4 @@
-using System.Globalization;
-using System.Text;
 using System.Text.Encodings.Web;
-using System.Text.Json;
-using Serilog;
-using Xxsm.Core.Io;
 
 namespace Xxsm.Core.Text;
 
@@ -19,18 +14,16 @@ public sealed class TextOverrideStore(IAppPaths paths, ILogger logger, TextEditi
         CommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
     };
-
-    private readonly IAppPaths _paths = paths;
     private readonly ILogger _logger = logger.ForContext<TextOverrideStore>();
 
     /// <inheritdoc />
     public bool IsEnabled => editing.IsEnabled;
 
     /// <inheritdoc />
-    public string OverridesPath => _paths.TextFile;
+    public string OverridesPath => paths.TextFile;
 
     /// <inheritdoc />
-    public string ReferencePath => _paths.TextReferenceFile;
+    public string ReferencePath => paths.TextReferenceFile;
 
     /// <inheritdoc />
     public TextOverrides Read()
@@ -280,7 +273,7 @@ public sealed class TextOverrideStore(IAppPaths paths, ILogger logger, TextEditi
     {
         try
         {
-            Directory.CreateDirectory(_paths.ConfigDirectory);
+            Directory.CreateDirectory(paths.ConfigDirectory);
 
             await AtomicFile.WriteAllTextAsync(path, body, AtomicWriteOptions.DurableOnly, cancellationToken)
                 .ConfigureAwait(false);

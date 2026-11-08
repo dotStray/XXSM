@@ -1,6 +1,3 @@
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Characters;
 
 /// <summary>The Character Manager's data layer: everything that writes to the user's overlay.</summary>

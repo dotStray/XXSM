@@ -1,6 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One installed version of a game's pack, as a row under its card on the Game Packs page.</summary>

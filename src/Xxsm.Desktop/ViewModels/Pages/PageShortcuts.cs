@@ -1,5 +1,3 @@
-using CommunityToolkit.Mvvm.Input;
-
 namespace Xxsm.Desktop.ViewModels.Pages;
 
 /// <summary>A page with a Refresh button, which F5 presses.</summary>

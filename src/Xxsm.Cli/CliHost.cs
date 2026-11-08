@@ -1,8 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using Serilog.Events;
+using Xxsm.Cli.Commands;
 using Xxsm.Core.Hosting;
-using Xxsm.Core.Io;
 using Xxsm.Packs.Hosting;
 
 namespace Xxsm.Cli;
@@ -10,6 +9,9 @@ namespace Xxsm.Cli;
 /// <summary>Builds the CLI's service container, from the same Core and Packs services as the app.</summary>
 internal static class CliHost
 {
+    /// <summary>Builds a provider using the command's global options; the caller owns and disposes it.</summary>
+    public static ServiceProvider Build(ParseResult parse) => Build(parse.GetValue(GlobalOptions.Verbose));
+
     /// <summary>Builds a provider. The caller owns it and must dispose it, which also flushes the log.</summary>
     /// <param name="verbose">Whether to write debug-level logs to standard error.</param>
     public static ServiceProvider Build(bool verbose)

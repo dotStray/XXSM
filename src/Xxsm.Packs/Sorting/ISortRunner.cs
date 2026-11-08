@@ -1,6 +1,3 @@
-using Xxsm.Core;
-using Xxsm.Packs.Merge;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>Runs an auto-sort over a whole Mods folder: previews it, applies it, undoes it.</summary>

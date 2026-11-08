@@ -12,7 +12,7 @@
 
       <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
         <TextBlock Classes="subheading" TextWrapping="Wrap" Text="{Binding Heading}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{DynamicResource Text.Import_Body}" />
+        <TextBlock Classes="muted" Text="{DynamicResource Text.Import_Body}" />
       </StackPanel>
 
       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right"
@@ -27,10 +27,10 @@
       <ScrollViewer>
         <StackPanel Spacing="16">
 
-          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsPlanning}"
+          <TextBlock Classes="muted" IsVisible="{Binding IsPlanning}"
                      Text="{DynamicResource Text.Import_Planning}" />
 
-          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding ShowNothing}"
+          <TextBlock Classes="muted" IsVisible="{Binding ShowNothing}"
                      Text="{DynamicResource Text.Import_Nothing}" />
 
           <StackPanel Spacing="4" IsVisible="{Binding ShowFills}">
@@ -48,7 +48,7 @@
           <StackPanel Spacing="8" IsVisible="{Binding HasTags}">
             <StackPanel Spacing="2">
               <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Import_Tags_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Import_Tags_Body}" />
+              <TextBlock Classes="muted hint" Text="{DynamicResource Text.Import_Tags_Body}" />
             </StackPanel>
             <ItemsControl ItemsSource="{Binding Tags}">
               <ItemsControl.ItemTemplate>
@@ -58,8 +58,8 @@
                       <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                         <TextBlock Foreground="{DynamicResource XxsmTextBrush}" TextTrimming="CharacterEllipsis" Text="{Binding Tag}" />
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                          <TextBlock Classes="muted" FontSize="12" Text="{Binding CountText}" />
-                          <TextBlock Classes="muted" FontSize="12" IsVisible="{Binding IsChosen}" Text="→" />
+                          <TextBlock Classes="muted hint" Text="{Binding CountText}" />
+                          <TextBlock Classes="muted hint" IsVisible="{Binding IsChosen}" Text="→" />
                           <TextBlock FontSize="12" Foreground="{DynamicResource XxsmOkBrush}"
                                      IsVisible="{Binding IsChosen}" Text="{Binding ChosenName}" />
                         </StackPanel>
@@ -85,7 +85,7 @@
           <StackPanel Spacing="8" IsVisible="{Binding HasDisagreements}">
             <StackPanel Spacing="2">
               <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Import_Disagree_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Import_Disagree_Body}" />
+              <TextBlock Classes="muted hint" Text="{DynamicResource Text.Import_Disagree_Body}" />
             </StackPanel>
             <ItemsControl ItemsSource="{Binding Disagreements}">
               <ItemsControl.ItemTemplate>
@@ -96,7 +96,7 @@
                               AutomationProperties.Name="{Binding ModName}" />
                     <StackPanel Grid.Column="1" Spacing="1">
                       <TextBlock Foreground="{DynamicResource XxsmTextBrush}" TextTrimming="CharacterEllipsis" Text="{Binding ModName}" />
-                      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Detail}" />
+                      <TextBlock Classes="muted hint" Text="{Binding Detail}" />
                     </StackPanel>
                   </Grid>
                 </DataTemplate>
@@ -110,7 +110,7 @@
             <ItemsControl ItemsSource="{Binding Problems}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding}" />
+                  <TextBlock Classes="muted hint" Text="{Binding}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

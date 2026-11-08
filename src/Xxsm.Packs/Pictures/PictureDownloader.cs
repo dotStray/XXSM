@@ -1,8 +1,3 @@
-using System.Globalization;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Packs.Pictures;
 
 /// <summary>The default <see cref="IPictureDownloader"/>.</summary>
@@ -12,10 +7,7 @@ public sealed class PictureDownloader(
     Func<CancellationToken, Task>? gameBananaTurn = null) : IPictureDownloader
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
-
-    private readonly HttpClient _http = http;
     private readonly ILogger _logger = logger.ForContext<PictureDownloader>();
-    private readonly Func<CancellationToken, Task>? _gameBananaTurn = gameBananaTurn;
 
     /// <inheritdoc />
     public async Task<PreviewImageSource> DownloadAsync(Uri address, CancellationToken cancellationToken = default)
@@ -74,11 +66,11 @@ public sealed class PictureDownloader(
 
     private async Task<PreviewImageSource> FetchAsync(Uri address, CancellationToken cancellationToken)
     {
-        if (_gameBananaTurn is not null
+        if (gameBananaTurn is not null
             && (address.Host.Equals("gamebanana.com", StringComparison.OrdinalIgnoreCase)
                 || address.Host.EndsWith(".gamebanana.com", StringComparison.OrdinalIgnoreCase)))
         {
-            await _gameBananaTurn(cancellationToken).ConfigureAwait(false);
+            await gameBananaTurn(cancellationToken).ConfigureAwait(false);
         }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -86,7 +78,7 @@ public sealed class PictureDownloader(
 
         try
         {
-            using var response = await _http
+            using var response = await http
                 .GetAsync(address, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
                 .ConfigureAwait(false);
 

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Xxsm.Core.Io;
 
 /// <summary>Copies a folder whole and checks the copy, for moves across disks.</summary>

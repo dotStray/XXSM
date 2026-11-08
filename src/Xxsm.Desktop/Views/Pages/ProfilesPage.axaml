@@ -37,7 +37,7 @@
           <Border Classes="card">
             <StackPanel Spacing="10">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Profiles_New_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Profiles_New_Body}" />
               <WrapPanel ItemSpacing="8" LineSpacing="8">
                 <TextBox x:Name="NewName" Width="380"
@@ -63,7 +63,7 @@
               <ItemsControl ItemsSource="{Binding Problems}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding}" />
+                    <TextBlock Classes="muted hint" Text="{Binding}" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -91,7 +91,7 @@
                             <TextBlock Text="{DynamicResource Text.Profiles_ReadOnly}" />
                           </Border>
                         </StackPanel>
-                        <TextBlock Classes="muted" FontSize="12" Text="{Binding Subtitle}" />
+                        <TextBlock Classes="muted hint" Text="{Binding Subtitle}" />
                       </StackPanel>
 
                       <!-- What the profile has, and a way to take any off. -->
@@ -104,7 +104,7 @@
                               Content="{DynamicResource Text.Profiles_Apply}" />
 
                       <!-- What changes the profile itself, out of Apply's way; a read-only profile greys them. -->
-                      <Button Grid.Column="3" Classes="toolbarMenu" VerticalAlignment="Center"
+                      <Button Grid.Column="3" Classes="toolbarMenu"
                               ToolTip.Tip="{DynamicResource Text.Profiles_More}"
                               AutomationProperties.Name="{DynamicResource Text.Profiles_More}">
                         <StackPanel Orientation="Horizontal" Spacing="6">

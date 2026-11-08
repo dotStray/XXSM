@@ -26,11 +26,11 @@
                 <TextBlock Text="{DynamicResource Text.GameBananaFiles_Installed}" />
               </Border>
             </Grid>
-            <TextBlock Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis"
+            <TextBlock Classes="muted hint" TextTrimming="CharacterEllipsis"
                        IsVisible="{Binding HasFileName}"
                        ToolTip.Tip="{Binding FileName}"
                        Text="{Binding FileName}" />
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+            <TextBlock Classes="muted hint"
                        IsVisible="{Binding DetailText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding DetailText}" />
           </StackPanel>

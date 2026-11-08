@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views.Pages;
 
 /// <summary>The Mods folder overview.</summary>

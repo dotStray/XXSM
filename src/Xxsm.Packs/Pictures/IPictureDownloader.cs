@@ -1,6 +1,3 @@
-using Xxsm.Core;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Packs.Pictures;
 
 /// <summary>Fetches a picture dragged in from a web page, which arrives as an address rather than a file.</summary>

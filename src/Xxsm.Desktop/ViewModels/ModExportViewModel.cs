@@ -1,9 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Desktop.Services;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>Export: a copy of the mods in a folder of the user's choosing; Stop removes a half-made copy.</summary>
@@ -17,14 +11,7 @@ public sealed partial class ModExportViewModel(
     ViewModelWorkRunner work,
     ITextCatalogue text) : ObservableObject
 {
-    private readonly GameContext _game = game;
-    private readonly IModExporter _exporter = exporter;
-    private readonly IStoragePicker _picker = picker;
-    private readonly IFolderLauncher _folders = folders;
-    private readonly INotificationService _notifications = notifications;
     private readonly IUiDispatcher _dispatcher = dispatcher;
-    private readonly ViewModelWorkRunner _work = work;
-    private readonly ITextCatalogue _text = text;
 
     private ModExportPlan? _plan;
     private CancellationTokenSource? _running;
@@ -114,7 +101,7 @@ public sealed partial class ModExportViewModel(
     public bool IsChoosing => !IsRunning;
 
     /// <summary>Where the copy will go, or a word saying no folder is chosen yet.</summary>
-    public string DestinationText => Destination ?? _text[nameof(Strings.Export_Destination_None)];
+    public string DestinationText => Destination ?? text[nameof(Strings.Export_Destination_None)];
 
     /// <summary>Whether there is a folder and something to copy.</summary>
     public bool CanExport => !IsRunning && Destination is not null && _plan is { Mods.Count: > 0 };
@@ -140,8 +127,8 @@ public sealed partial class ModExportViewModel(
     [RelayCommand]
     private async Task ChooseDestinationAsync()
     {
-        var chosen = await _picker
-            .PickFolderAsync(_text[nameof(Strings.Export_PickerTitle)], Destination, CancellationToken.None)
+        var chosen = await picker
+            .PickFolderAsync(text[nameof(Strings.Export_PickerTitle)], Destination, CancellationToken.None)
             .ConfigureAwait(true);
 
         if (chosen is not null)
@@ -162,7 +149,7 @@ public sealed partial class ModExportViewModel(
         using var running = new CancellationTokenSource();
         _running = running;
         IsRunning = true;
-        var startedIn = (_game.GameId, _game.ModsDirectory);
+        var startedIn = (game.GameId, game.ModsDirectory);
         Percent = 0;
         ProgressText = null;
 
@@ -171,9 +158,9 @@ public sealed partial class ModExportViewModel(
             ModExportResult? result = null;
             var progress = new DispatchedProgress(this);
 
-            var ran = await _work.RunAsync(
-                _text[nameof(Strings.Export_Heading)],
-                async ct => result = await _exporter.ExportAsync(plan, destination, progress, ct).ConfigureAwait(true),
+            var ran = await work.RunAsync(
+                text[nameof(Strings.Export_Heading)],
+                async ct => result = await exporter.ExportAsync(plan, destination, progress, ct).ConfigureAwait(true),
                 running.Token).ConfigureAwait(true);
 
             if (ran && result is not null)
@@ -183,10 +170,10 @@ public sealed partial class ModExportViewModel(
             }
             else if (running.IsCancellationRequested)
             {
-                _notifications.Add(
+                notifications.Add(
                     NotificationSeverity.Information,
-                    _text[nameof(Strings.Export_Heading)],
-                    _text[nameof(Strings.Export_Stopped)]);
+                    text[nameof(Strings.Export_Heading)],
+                    text[nameof(Strings.Export_Stopped)]);
             }
         }
         finally
@@ -195,8 +182,8 @@ public sealed partial class ModExportViewModel(
             IsRunning = false;
 
             // The game was switched while it copied: once the copy is over, the panel goes too.
-            if (!string.Equals(startedIn.GameId, _game.GameId, StringComparison.OrdinalIgnoreCase)
-                || !PathComparer.AreEqual(startedIn.ModsDirectory ?? string.Empty, _game.ModsDirectory ?? string.Empty))
+            if (!string.Equals(startedIn.GameId, game.GameId, StringComparison.OrdinalIgnoreCase)
+                || !PathComparer.AreEqual(startedIn.ModsDirectory ?? string.Empty, game.ModsDirectory ?? string.Empty))
             {
                 IsOpen = false;
             }
@@ -231,7 +218,7 @@ public sealed partial class ModExportViewModel(
 
     private async Task PlanAsync()
     {
-        if (_game.ModsDirectory is not { Length: > 0 } mods)
+        if (game.ModsDirectory is not { Length: > 0 } mods)
         {
             return;
         }
@@ -245,9 +232,9 @@ public sealed partial class ModExportViewModel(
 
         ModExportPlan? plan = null;
 
-        await _work.RunAsync(
-            _text[nameof(Strings.Export_Heading)],
-            async ct => plan = await _exporter.PlanAsync(mods, options, ct).ConfigureAwait(true),
+        await work.RunAsync(
+            text[nameof(Strings.Export_Heading)],
+            async ct => plan = await exporter.PlanAsync(mods, options, ct).ConfigureAwait(true),
             CancellationToken.None).ConfigureAwait(true);
 
         if (version != _planVersion || plan is null)
@@ -257,15 +244,15 @@ public sealed partial class ModExportViewModel(
 
         _plan = plan;
         ChangedInisText = plan.ChangedIniModCount > 0
-            ? _text.Format(nameof(Strings.Export_ChangedInis), _text.Mods(plan.ChangedIniModCount))
+            ? text.Format(nameof(Strings.Export_ChangedInis), text.Mods(plan.ChangedIniModCount))
             : null;
         LosesOriginals = plan.LosesOriginals;
-        Summary = _text.Format(nameof(Strings.Export_Summary), _text.Mods(plan.Mods.Count), Xxsm.Core.Text.ByteSize.Describe(plan.TotalBytes)) +
+        Summary = text.Format(nameof(Strings.Export_Summary), text.Mods(plan.Mods.Count), Xxsm.Core.Text.ByteSize.Describe(plan.TotalBytes)) +
                   (plan.SkippedDisabledCount > 0
-                      ? " " + _text.Format(nameof(Strings.Export_Skipped), _text.Mods(plan.SkippedDisabledCount))
+                      ? " " + text.Format(nameof(Strings.Export_Skipped), text.Mods(plan.SkippedDisabledCount))
                       : string.Empty) +
                   (plan.RenamedCount > 0
-                      ? " " + _text.Format(nameof(Strings.Export_Renamed), _text.Mods(plan.RenamedCount))
+                      ? " " + text.Format(nameof(Strings.Export_Renamed), text.Mods(plan.RenamedCount))
                       : string.Empty);
         OnPropertyChanged(nameof(CanExport));
     }
@@ -274,23 +261,23 @@ public sealed partial class ModExportViewModel(
     {
         var folder = result.Folder;
 
-        _notifications.Add(
+        notifications.Add(
             NotificationSeverity.Information,
-            _text[nameof(Strings.Export_Heading)],
-            _text.Format(nameof(Strings.Export_Done), _text.Mods(result.ModCount), Xxsm.Core.Text.ByteSize.Describe(result.Bytes), PathDisplay.Show(folder)),
-            action: new AsyncRelayCommand(() => _folders.OpenAsync(folder)),
-            actionText: _text[nameof(Strings.Export_OpenFolder)]);
+            text[nameof(Strings.Export_Heading)],
+            text.Format(nameof(Strings.Export_Done), text.Mods(result.ModCount), Xxsm.Core.Text.ByteSize.Describe(result.Bytes), PathDisplay.Show(folder)),
+            action: new AsyncRelayCommand(() => folders.OpenAsync(folder)),
+            actionText: text[nameof(Strings.Export_OpenFolder)]);
     }
 
     private void Show(ModExportProgress progress)
     {
         Percent = progress.TotalBytes > 0 ? 100.0 * progress.BytesDone / progress.TotalBytes : 0;
         ProgressText = progress.CurrentMod is { } current
-            ? _text.Format(
+            ? text.Format(
                 nameof(Strings.Export_Progress),
                 current,
                 (progress.ModsDone + 1).ToString(System.Globalization.CultureInfo.CurrentCulture),
-                _text.Mods(progress.ModCount))
+                text.Mods(progress.ModCount))
             : null;
     }
 

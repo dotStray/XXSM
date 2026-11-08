@@ -1,9 +1,3 @@
-using System.Security.Cryptography;
-using Serilog;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Merge;
 
 /// <summary>What one pack version changed from the one it replaced: the <em>What's new</em> list.</summary>

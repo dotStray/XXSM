@@ -1,7 +1,5 @@
-using Xxsm.Core.Diagnostics;
 using Xxsm.Core.Hashes;
 using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
 
 namespace Xxsm.Core.Mods;
 
@@ -12,8 +10,6 @@ public sealed class ModSignalExtractor(IIniFileService iniFiles) : IModSignalExt
 
     private const string TextureOverride = "TextureOverride";
     private const string ShaderOverride = "ShaderOverride";
-
-    private readonly IIniFileService _iniFiles = iniFiles;
 
     /// <inheritdoc />
     public async Task<ModSignals> ExtractAsync(
@@ -132,7 +128,7 @@ public sealed class ModSignalExtractor(IIniFileService iniFiles) : IModSignalExt
         IniDocument document;
         try
         {
-            document = await _iniFiles.ReadAsync(file, budget, cancellationToken).ConfigureAwait(false);
+            document = await iniFiles.ReadAsync(file, budget, cancellationToken).ConfigureAwait(false);
         }
         catch (ModOperationException exception)
         {

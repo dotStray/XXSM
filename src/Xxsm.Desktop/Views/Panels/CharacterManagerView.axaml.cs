@@ -1,9 +1,3 @@
-using System.ComponentModel;
-using Avalonia.Controls;
-using Avalonia.Threading;
-using Xxsm.Desktop.ViewModels;
-using Xxsm.Packs.Loading;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>The Character Manager's editor and delete question, over whichever page opened them.</summary>

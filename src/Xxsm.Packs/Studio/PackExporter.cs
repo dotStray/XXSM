@@ -1,12 +1,4 @@
 using System.IO.Compression;
-using System.Security.Cryptography;
-using System.Text;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-using Xxsm.Core.Text;
-using Xxsm.Packs.Model;
 
 namespace Xxsm.Packs.Studio;
 
@@ -31,25 +23,6 @@ public sealed record PackExportResult(
     int ImageCount,
     PackValidationResult Validation);
 
-/// <summary>Writes a draft out as a pack zip, the one file anyone needs to install it.</summary>
-public interface IPackExporter
-{
-    /// <summary>Exports a draft.</summary>
-    /// <param name="draft">The draft. Its pictures are read from its folder.</param>
-    /// <param name="outputDirectory">Where to write the zip. Created when missing.</param>
-    /// <param name="packVersion">The version to export as, or null for the draft's own.</param>
-    /// <param name="overwrite">Whether to replace a file of the same name already there.</param>
-    /// <param name="cancellationToken">Cancels the export. Nothing is left behind.</param>
-    /// <exception cref="ModOperationException">The draft has blocking problems, the version is invalid, the file
-    /// exists and may not be replaced, or the zip could not be written.</exception>
-    Task<PackExportResult> ExportAsync(
-        PackDraft draft,
-        string outputDirectory,
-        string? packVersion = null,
-        bool overwrite = false,
-        CancellationToken cancellationToken = default);
-}
-
 /// <summary>The default <see cref="IPackExporter"/>: byte-identical for an unchanged draft.</summary>
 public sealed class PackExporter(IStudioDraftStore store, ILogger logger) : IPackExporter
 {
@@ -57,8 +30,6 @@ public sealed class PackExporter(IStudioDraftStore store, ILogger logger) : IPac
     public static DateTimeOffset EntryTimestamp { get; } = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
-
-    private readonly IStudioDraftStore _store = store;
     private readonly ILogger _logger = logger.ForContext<PackExporter>();
 
     /// <summary>The file name a pack is exported under.</summary>
@@ -84,7 +55,7 @@ public sealed class PackExporter(IStudioDraftStore store, ILogger logger) : IPac
                 "allowed, because it becomes a folder name when the pack is installed.");
         }
 
-        var directory = _store.GetDraftDirectory(draft.GameId);
+        var directory = store.GetDraftDirectory(draft.GameId);
         var validation = PackValidator.Validate(draft, imageBytes: path => SizeInside(directory, path));
 
         if (!validation.CanExport)

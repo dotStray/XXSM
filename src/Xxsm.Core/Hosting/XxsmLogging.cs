@@ -1,7 +1,5 @@
-using Serilog;
 using Serilog.Core;
 using Serilog.Events;
-using Xxsm.Core.Io;
 
 namespace Xxsm.Core.Hosting;
 

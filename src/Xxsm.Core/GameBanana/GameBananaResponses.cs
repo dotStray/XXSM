@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Core.GameBanana;
 
 /// <summary>The <c>Mod/{id}/ProfilePage</c> response, as apiv11 returns it. Every field may be missing.</summary>

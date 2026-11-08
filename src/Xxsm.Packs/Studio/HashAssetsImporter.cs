@@ -1,38 +1,8 @@
-using System.Globalization;
-using Serilog;
 using SharpCompress.Archives;
-using Xxsm.Core;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Characters;
+using SharpCompress.Common;
 using Xxsm.Packs.Hashes;
-using Xxsm.Packs.Model;
 
 namespace Xxsm.Packs.Studio;
-
-/// <summary>Imports a model-importer assets repository, the primary way a new game gets its characters.</summary>
-public interface IHashAssetsImporter
-{
-    /// <summary>Reads every <c>hash.json</c> in a folder or an archive and works out what importing does.</summary>
-    /// <param name="draft">The draft it would be imported into.</param>
-    /// <param name="source">A folder at or above the repository's data folders, or an archive of one; nothing
-    /// is unpacked to disk.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <exception cref="ModOperationException">There is nothing at <paramref name="source"/>, or it cannot be
-    /// opened as an archive.</exception>
-    Task<CharacterImportPlan> PlanAsync(PackDraft draft, string source, CancellationToken cancellationToken = default);
-
-    /// <summary>Applies the rows a person chose. Pure: returns a new draft and writes nothing.</summary>
-    /// <param name="draft">The draft to apply it to — normally the one the plan was made against.</param>
-    /// <param name="plan">The preview.</param>
-    /// <param name="choices">What was decided per row; a row with no choice takes its defaults.</param>
-    /// <param name="now">When, for the draft's import history.</param>
-    StudioImportOutcome Apply(
-        PackDraft draft,
-        CharacterImportPlan plan,
-        IReadOnlyList<CharacterImportChoice>? choices,
-        DateTimeOffset now);
-}
 
 /// <summary>The default <see cref="IHashAssetsImporter"/>: a hash.json's folder names its character.</summary>
 /// <remarks>Only <c>PlayerCharacterData</c> rows are ticked by default. An archive's other entries are never
@@ -62,9 +32,7 @@ public sealed class HashAssetsImporter(ILogger logger) : IHashAssetsImporter
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
 
-        var resolved = PathComparer.TryResolveExisting(source, out var found)
-            ? found
-            : PathComparer.Normalize(Path.GetFullPath(source));
+        var resolved = PathComparer.Resolve(source);
 
         var diagnostics = new List<Diagnostic>();
         List<FoundFile> files;
@@ -341,12 +309,13 @@ public sealed class HashAssetsImporter(ILogger logger) : IHashAssetsImporter
 
         try
         {
-            archive = ArchiveFactory.Open(archivePath);
+            archive = ArchiveFactory.OpenArchive(archivePath);
         }
         catch (Exception ex) when (ex is InvalidOperationException
                                        or IOException
                                        or UnauthorizedAccessException
-                                       or NotSupportedException)
+                                       or NotSupportedException
+                                       or SharpCompressException)
         {
             throw new ModOperationException(
                 $"'{PathDisplay.Show(archivePath)}' could not be opened as a folder or an archive: {ex.Message}. If it needs a " +
@@ -414,7 +383,7 @@ public sealed class HashAssetsImporter(ILogger logger) : IHashAssetsImporter
 
                     files.Add(new FoundFile(key, buffer.ToArray()));
                 }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or NotSupportedException)
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or NotSupportedException or SharpCompressException)
                 {
                     _logger.Warning(ex, "Could not read {Entry} from {Archive} during an assets import", key, archivePath);
                     diagnostics.Add(Unreadable(key, ex.Message));

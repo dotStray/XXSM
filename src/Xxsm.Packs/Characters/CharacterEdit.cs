@@ -1,5 +1,3 @@
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Characters;
 
 /// <summary>A character to create in the user's overlay. Only <see cref="DisplayName"/> is required.</summary>

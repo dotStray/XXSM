@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>What asked for a set of mods to be switched on and off.</summary>

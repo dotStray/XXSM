@@ -1,14 +1,3 @@
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Registry;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Studio;
 
 /// <summary>What adding a pack to a registry folder did.</summary>
@@ -35,52 +24,6 @@ public sealed record StudioInstallResult(
 /// <param name="ReadmePath">The README that says what the pack is and how to offer it upstream.</param>
 public sealed record ContributionResult(string Directory, string PackPath, string ReadmePath);
 
-/// <summary>The publish helper: puts an exported pack where other people can get it.</summary>
-public interface IPackPublisher
-{
-    /// <summary>Adds an exported pack to a registry folder, writing or updating its <c>index.json</c>.</summary>
-    /// <param name="draft">The draft the pack was exported from, for the game's name.</param>
-    /// <param name="exported">What the export wrote.</param>
-    /// <param name="registryDirectory">The registry folder. Created when missing.</param>
-    /// <param name="changelog">What changed in this version, or null.</param>
-    /// <param name="cancellationToken">Cancels before the index is written.</param>
-    /// <exception cref="ModOperationException">The exported zip is gone or has changed, or a file could not be
-    /// written.</exception>
-    /// <exception cref="PackLoadException">The folder has an <c>index.json</c> XXSM cannot read; it is left
-    /// alone.</exception>
-    Task<RegistryPublishResult> AddToRegistryAsync(
-        PackDraft draft,
-        PackExportResult exported,
-        string registryDirectory,
-        string? changelog = null,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Writes a folder with the pack, a one-pack <c>index.json</c> and a README on offering it.</summary>
-    /// <param name="draft">The draft the pack was exported from.</param>
-    /// <param name="exported">What the export wrote.</param>
-    /// <param name="outputDirectory">Where to create the folder.</param>
-    /// <param name="cancellationToken">Cancels the copy.</param>
-    /// <exception cref="ModOperationException">The zip is gone or has changed, the folder is not empty, or a file
-    /// could not be written.</exception>
-    Task<ContributionResult> WriteContributionAsync(
-        PackDraft draft,
-        PackExportResult exported,
-        string outputDirectory,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Installs a draft into this XXSM in one step: export, install as any pack, delete the zip.</summary>
-    /// <param name="draft">The draft to install.</param>
-    /// <param name="packVersion">The version to install as, or null for the draft's own.</param>
-    /// <param name="cancellationToken">Cancels before anything is installed.</param>
-    /// <exception cref="ModOperationException">The draft has blocking problems, or the zip could not be
-    /// written.</exception>
-    /// <exception cref="PackRegistryException">The pack could not be installed.</exception>
-    Task<StudioInstallResult> InstallHereAsync(
-        PackDraft draft,
-        string? packVersion = null,
-        CancellationToken cancellationToken = default);
-}
-
 /// <summary>The default <see cref="IPackPublisher"/>; an existing index is read first, refused if unreadable.</summary>
 public sealed class PackPublisher(
     IPackExporter exporter,
@@ -99,11 +42,7 @@ public sealed class PackPublisher(
     public const string ReadmeFile = "README.md";
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
-
-    private readonly IPackExporter _exporter = exporter;
     private readonly IPackService _packs = packs;
-    private readonly IAppPaths _paths = paths;
-    private readonly TimeProvider _time = time;
     private readonly ILogger _logger = logger.ForContext<PackPublisher>();
 
     /// <inheritdoc />
@@ -114,9 +53,9 @@ public sealed class PackPublisher(
     {
         ArgumentNullException.ThrowIfNull(draft);
 
-        var staging = Path.Combine(_paths.CacheDirectory, "studio-install");
+        var staging = Path.Combine(paths.CacheDirectory, "studio-install");
 
-        var exported = await _exporter
+        var exported = await exporter
             .ExportAsync(draft, staging, packVersion, overwrite: true, cancellationToken)
             .ConfigureAwait(false);
 
@@ -198,7 +137,7 @@ public sealed class PackPublisher(
 
         var updated = (existing ?? new RegistryIndex()) with
         {
-            UpdatedAt = _time.GetUtcNow(),
+            UpdatedAt = time.GetUtcNow(),
             Packs = [.. packs.OrderBy(p => p.GameId, StringComparer.OrdinalIgnoreCase)],
         };
 
@@ -250,7 +189,7 @@ public sealed class PackPublisher(
 
         var index = new RegistryIndex
         {
-            UpdatedAt = _time.GetUtcNow(),
+            UpdatedAt = time.GetUtcNow(),
             Packs =
             [
                 new RegistryPack

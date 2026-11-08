@@ -1,7 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Profiles;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>What a profile row asks its page to do.</summary>

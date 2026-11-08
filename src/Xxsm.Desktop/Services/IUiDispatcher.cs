@@ -1,5 +1,3 @@
-using Avalonia.Threading;
-
 namespace Xxsm.Desktop.Services;
 
 /// <summary>Marshals work onto the thread that owns the UI, as a file watcher's events need.</summary>

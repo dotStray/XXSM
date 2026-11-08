@@ -1,10 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>When the app looks for newer packs, and a newer XXSM, by itself.</summary>
@@ -17,6 +10,39 @@ public sealed record UpdateSchedule(bool StartOnLaunch, TimeSpan Interval)
 
     /// <summary>Never by itself; only when a watcher's <c>CheckAsync</c> is called.</summary>
     public static UpdateSchedule Manual { get; } = new(false, TimeSpan.FromHours(24));
+
+    /// <summary>Checks immediately and after each interval, reporting failures and stopping on cancellation.</summary>
+    internal async Task RunAsync(
+        Func<CancellationToken, Task> check,
+        Action<Exception> failed,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                await check(cancellationToken).ConfigureAwait(true);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                failed(ex);
+            }
+
+            try
+            {
+                await Task.Delay(Interval, time, cancellationToken).ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
 }
 
 /// <summary>Looks for newer packs at start and daily; installs them if updates are automatic, else says so.</summary>
@@ -32,15 +58,7 @@ public sealed partial class PackUpdateWatcher(
     Func<CancellationToken, Task> reloadGames,
     Action showPacks) : ObservableObject, IDisposable
 {
-    private readonly IPackService _packs = packs;
-    private readonly PackInstallFollowUp _followUp = followUp;
-    private readonly INotificationService _notifications = notifications;
-    private readonly ITextCatalogue _text = text;
-    private readonly UpdateSchedule _schedule = schedule;
-    private readonly TimeProvider _time = time;
     private readonly ILogger _logger = logger.ForContext<PackUpdateWatcher>();
-    private readonly Func<CancellationToken, Task> _reloadGames = reloadGames;
-    private readonly Action _showPacks = showPacks;
 
     // Versions already announced, so a daily check does not repeat itself.
     private readonly HashSet<string> _announced = new(StringComparer.OrdinalIgnoreCase);
@@ -56,18 +74,18 @@ public sealed partial class PackUpdateWatcher(
     /// <summary>Starts looking: now, then every interval. Once; later calls do nothing.</summary>
     public void Start()
     {
-        if (!_schedule.StartOnLaunch || _loop is not null)
+        if (!schedule.StartOnLaunch || _loop is not null)
         {
             return;
         }
 
-        _loop = RunAsync(_lifetime.Token);
+        _loop = schedule.RunAsync(CheckAsync, OnCheckFailed, time, _lifetime.Token);
     }
 
     /// <summary>Looks once: installs every newer pack with automatic updates on, else says which have one.</summary>
     public async Task CheckAsync(CancellationToken cancellationToken)
     {
-        var catalog = await _packs.GetCatalogAsync(cancellationToken: cancellationToken).ConfigureAwait(true);
+        var catalog = await packs.GetCatalogAsync(cancellationToken: cancellationToken).ConfigureAwait(true);
 
         foreach (var failure in catalog.Failures)
         {
@@ -87,7 +105,7 @@ public sealed partial class PackUpdateWatcher(
 
             if (due.Count > 0)
             {
-                await _reloadGames(cancellationToken).ConfigureAwait(true);
+                await reloadGames(cancellationToken).ConfigureAwait(true);
             }
 
             return;
@@ -116,7 +134,7 @@ public sealed partial class PackUpdateWatcher(
 
         foreach (var gameId in _readyNotices.Keys.Where(gameId => !_waiting.Contains(gameId)).ToList())
         {
-            _notifications.Dismiss(_readyNotices[gameId]);
+            notifications.Dismiss(_readyNotices[gameId]);
             _readyNotices.Remove(gameId);
         }
 
@@ -133,36 +151,16 @@ public sealed partial class PackUpdateWatcher(
     private static List<PackCatalogEntry> Due(PackCatalogResult catalog) =>
         [.. catalog.Entries.Where(entry => entry.IsInstalled && entry.UpdateAvailable && entry.Preference.UpdatesAllowed)];
 
-    private async Task RunAsync(CancellationToken cancellationToken)
+    private void OnCheckFailed(Exception ex)
     {
-        while (!cancellationToken.IsCancellationRequested)
+        if (ex is XxsmException)
         {
-            try
-            {
-                await CheckAsync(cancellationToken).ConfigureAwait(true);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (XxsmException ex)
-            {
-                _logger.Warning(ex, "The pack update check failed");
-            }
-            catch (Exception ex)
-            {
-                // A bug of XXSM's: logged in full, and the daily check goes on.
-                _logger.Error(ex, "The pack update check failed on an error nothing expected");
-            }
-
-            try
-            {
-                await Task.Delay(_schedule.Interval, _time, cancellationToken).ConfigureAwait(true);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
+            _logger.Warning(ex, "The pack update check failed");
+        }
+        else
+        {
+            // A bug of XXSM's: logged in full, and the daily check goes on.
+            _logger.Error(ex, "The pack update check failed on an error nothing expected");
         }
     }
 
@@ -175,26 +173,26 @@ public sealed partial class PackUpdateWatcher(
 
         if (_readyNotices.Remove(entry.GameId, out var older))
         {
-            _notifications.Dismiss(older);
+            notifications.Dismiss(older);
         }
 
         var gameId = entry.GameId;
         var name = entry.DisplayName;
 
-        _readyNotices[gameId] = _notifications.Add(
+        _readyNotices[gameId] = notifications.Add(
             NotificationSeverity.Information,
             name,
-            _text.Format(nameof(Strings.PackUpdates_Ready), PackVersionText.Display(target.PackVersion)),
+            text.Format(nameof(Strings.PackUpdates_Ready), PackVersionText.Display(target.PackVersion)),
             action: new AsyncRelayCommand(ct => UpdateFromNoticeAsync(gameId, name, ct)),
-            actionText: _text[nameof(Strings.PackUpdates_Update)]);
+            actionText: text[nameof(Strings.PackUpdates_Update)]);
     }
 
     private async Task UpdateFromNoticeAsync(string gameId, string name, CancellationToken cancellationToken)
     {
         await InstallAsync(gameId, name, cancellationToken).ConfigureAwait(true);
-        await _reloadGames(cancellationToken).ConfigureAwait(true);
+        await reloadGames(cancellationToken).ConfigureAwait(true);
 
-        _showPacks();
+        showPacks();
     }
 
     private async Task InstallAsync(string gameId, string name, CancellationToken cancellationToken)
@@ -203,27 +201,27 @@ public sealed partial class PackUpdateWatcher(
 
         try
         {
-            result = await _packs.InstallAsync(gameId, cancellationToken: cancellationToken).ConfigureAwait(true);
+            result = await packs.InstallAsync(gameId, cancellationToken: cancellationToken).ConfigureAwait(true);
         }
         catch (XxsmException ex)
         {
-            _notifications.Add(
-                NotificationSeverity.Warning, name, _text.Format(nameof(Strings.PackUpdates_Failed), ex.Message));
+            notifications.Add(
+                NotificationSeverity.Warning, name, text.Format(nameof(Strings.PackUpdates_Failed), ex.Message));
             return;
         }
 
         if (_readyNotices.Remove(gameId, out var ready))
         {
-            _notifications.Dismiss(ready);
+            notifications.Dismiss(ready);
         }
 
         _waiting.Remove(gameId);
         WaitingCount = _waiting.Count;
 
-        _notifications.Add(
+        notifications.Add(
             NotificationSeverity.Information,
             name,
-            _text.Format(
+            text.Format(
                 nameof(Strings.Packs_Updated_Notice),
                 name,
                 PackVersionText.Display(result.PreviousVersion),
@@ -231,15 +229,15 @@ public sealed partial class PackUpdateWatcher(
 
         if (result.Changes is { } changes)
         {
-            _followUp.Queue(changes, name);
+            followUp.Queue(changes, name);
         }
 
         if (result.SkippedUpdates.Count > 0)
         {
-            _notifications.Add(
+            notifications.Add(
                 NotificationSeverity.Information,
                 name,
-                _text.Format(nameof(Strings.SkippedUpdates_Notice), _text.Characters(result.SkippedUpdates.Count)));
+                text.Format(nameof(Strings.SkippedUpdates_Notice), text.Characters(result.SkippedUpdates.Count)));
         }
     }
 }

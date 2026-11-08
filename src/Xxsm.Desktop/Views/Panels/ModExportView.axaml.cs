@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>Export: a copy of the mods in a folder of the user's choosing.</summary>

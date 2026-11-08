@@ -1,7 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Xxsm.Packs.Randomising;
 
 namespace Xxsm.Desktop.ViewModels;
@@ -68,14 +64,8 @@ public sealed partial class RandomiserViewModel(
     SwitchRunNotices notices,
     ViewModelWorkRunner work,
     ITextCatalogue text,
-    Func<CancellationToken, Task> rescan) : ObservableObject
+    Func<CancellationToken, Task> rescan) : ObservableState
 {
-    private readonly GameContext _game = game;
-    private readonly IModRandomiser _randomiser = randomiser;
-    private readonly SwitchRunNotices _notices = notices;
-    private readonly ViewModelWorkRunner _work = work;
-    private readonly ITextCatalogue _text = text;
-    private readonly Func<CancellationToken, Task> _rescan = rescan;
 
     // One per panel: a Random is not safe to share across threads.
     private readonly Random _random = new();
@@ -94,7 +84,7 @@ public sealed partial class RandomiserViewModel(
     public bool HasRows => Rows.Count > 0;
 
     /// <summary>What the button that switches them says.</summary>
-    public string ApplyText => _text.Format(nameof(Strings.Randomiser_Apply), _text.Characters(ChosenRows.Count));
+    public string ApplyText => text.Format(nameof(Strings.Randomiser_Apply), text.Characters(ChosenRows.Count));
 
     /// <summary>Whether anything ticked would change.</summary>
     public bool CanApply => ChosenRows.Any(row => row.ChangesAnything);
@@ -145,14 +135,14 @@ public sealed partial class RandomiserViewModel(
         var rows = ChosenRows;
         Close();
 
-        return _work.RunAsync(
-            _text[nameof(Strings.Randomiser_Heading)],
+        return work.RunAsync(
+            text[nameof(Strings.Randomiser_Heading)],
             async ct =>
             {
-                var result = await _randomiser.ApplyAsync(mods, rows, ct).ConfigureAwait(true);
+                var result = await randomiser.ApplyAsync(mods, rows, ct).ConfigureAwait(true);
 
-                await _rescan(ct).ConfigureAwait(true);
-                _notices.Report(mods, result, _text[nameof(Strings.Randomiser_Heading)]);
+                await rescan(ct).ConfigureAwait(true);
+                notices.Report(mods, result, text[nameof(Strings.Randomiser_Heading)]);
             },
             CancellationToken.None);
     }
@@ -161,14 +151,14 @@ public sealed partial class RandomiserViewModel(
     {
         Clear();
 
-        if (_game.Inventory is { } inventory && _game.Data is { } data)
+        if (game.Inventory is { } inventory && game.Data is { } data)
         {
-            var plan = _randomiser.Plan(inventory, data, _random, _onlyFolders);
+            var plan = randomiser.Plan(inventory, data, _random, _onlyFolders);
             _modsDirectory = plan.ModsDirectory;
 
             foreach (var row in plan.Rows)
             {
-                var item = new RandomiserRowViewModel(row, _text, ChooseAgain);
+                var item = new RandomiserRowViewModel(row, text, ChooseAgain);
                 item.PropertyChanged += OnRowChanged;
                 Rows.Add(item);
             }
@@ -179,7 +169,7 @@ public sealed partial class RandomiserViewModel(
 
     private void ChooseAgain(RandomiserRowViewModel row)
     {
-        row.Row = _randomiser.Reroll(row.Row, _random);
+        row.Row = randomiser.Reroll(row.Row, _random);
         RaiseCounts();
     }
 
@@ -203,9 +193,7 @@ public sealed partial class RandomiserViewModel(
 
     private void RaiseCounts()
     {
-        OnPropertyChanged(nameof(HasRows));
-        OnPropertyChanged(nameof(ApplyText));
-        OnPropertyChanged(nameof(CanApply));
+        OnPropertiesChanged(nameof(HasRows), nameof(ApplyText), nameof(CanApply));
         ApplyCommand.NotifyCanExecuteChanged();
     }
 }

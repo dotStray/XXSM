@@ -1,9 +1,3 @@
-using System.Globalization;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Packs.Portraits;
 
 /// <summary>The default <see cref="ICharacterPortraitStore"/>, one folder per game under <c>portraits</c>.</summary>
@@ -11,9 +5,6 @@ public sealed class CharacterPortraitStore(IAppPaths paths, TimeProvider time, I
 {
     private const string DirectoryName = "portraits";
     private const string StoredPrefix = "portrait-";
-
-    private readonly IAppPaths _paths = paths;
-    private readonly TimeProvider _time = time;
     private readonly ILogger _logger = logger.ForContext<CharacterPortraitStore>();
 
     /// <inheritdoc />
@@ -32,8 +23,8 @@ public sealed class CharacterPortraitStore(IAppPaths paths, TimeProvider time, I
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var directory = Path.Combine(_paths.DataDirectory, DirectoryName, gameId);
-        var stem = StoredPrefix + _time.GetUtcNow().ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture);
+        var directory = Path.Combine(paths.DataDirectory, DirectoryName, gameId);
+        var stem = StoredPrefix + time.GetUtcNow().ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture);
         string destination;
 
         try

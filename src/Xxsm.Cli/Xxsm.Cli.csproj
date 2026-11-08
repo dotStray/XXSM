@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Document behavior and constraints; omit obvious member and parameter descriptions. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>xxsm</AssemblyName>
@@ -14,6 +19,25 @@
   <ItemGroup>
     <ProjectReference Include="../Xxsm.Core/Xxsm.Core.csproj" />
     <ProjectReference Include="../Xxsm.Packs/Xxsm.Packs.csproj" />
+  </ItemGroup>
+
+  <!-- Namespaces used throughout this project. -->
+  <ItemGroup>
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="System.CommandLine" />
+    <Using Include="Xxsm.Cli.Output" />
+    <Using Include="Xxsm.Core.Io" />
+    <Using Include="System.Globalization" />
+    <Using Include="Xxsm.Core" />
+    <Using Include="Xxsm.Core.Ini" />
+    <Using Include="Xxsm.Core.Mods" />
+    <Using Include="Xxsm.Core.Profiles" />
+    <Using Include="Xxsm.Core.Settings" />
+    <Using Include="Xxsm.Core.Text" />
+    <Using Include="Xxsm.Packs.Installation" />
+    <Using Include="Xxsm.Packs.Merge" />
+    <Using Include="Xxsm.Packs.Registry" />
+    <Using Include="Xxsm.Packs.Studio" />
   </ItemGroup>
 
 </Project>

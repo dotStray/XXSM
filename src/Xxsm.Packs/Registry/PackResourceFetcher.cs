@@ -1,6 +1,4 @@
 using System.Net;
-using Serilog;
-using Xxsm.Core.Io;
 
 namespace Xxsm.Packs.Registry;
 
@@ -15,8 +13,6 @@ public sealed class PackResourceFetcher(
 
     /// <summary>The largest pack downloaded when the pack source gives no size: 1 GB.</summary>
     public const long MaxPackBytes = 1024L * 1024 * 1024;
-
-    private readonly HttpClient _http = http;
     private readonly ILogger _logger = logger.ForContext<PackResourceFetcher>();
     private readonly TimeSpan _idleTimeout = idleTimeout ?? TimeSpan.FromMinutes(1);
 
@@ -48,7 +44,7 @@ public sealed class PackResourceFetcher(
 
         try
         {
-            using var response = await _http
+            using var response = await http
                 .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -132,7 +128,7 @@ public sealed class PackResourceFetcher(
 
         try
         {
-            using var response = await _http
+            using var response = await http
                 .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -224,7 +220,7 @@ public sealed class PackResourceFetcher(
 
         try
         {
-            using var response = await _http
+            using var response = await http
                 .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
 

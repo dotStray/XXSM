@@ -1,5 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-
 namespace Xxsm.Desktop.ViewModels.FirstRun;
 
 /// <summary>One installed game on setup's Mods folder step: its name, icon and chosen folder.</summary>

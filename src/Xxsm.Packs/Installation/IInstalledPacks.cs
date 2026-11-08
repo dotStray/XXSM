@@ -1,7 +1,3 @@
-using System.Text.Json.Serialization;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Packs.Installation;
 
 /// <summary>Changes what is installed of each game's pack by hand: the version in use, removal, restore.</summary>

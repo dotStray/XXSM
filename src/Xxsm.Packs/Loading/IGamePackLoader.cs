@@ -1,5 +1,3 @@
-using Xxsm.Core;
-
 namespace Xxsm.Packs.Loading;
 
 /// <summary>Reads a Game Pack from an installed directory.</summary>

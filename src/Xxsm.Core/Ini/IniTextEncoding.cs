@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Xxsm.Core.Ini;
 
 /// <summary>How the bytes of an INI file were turned into text: UTF-8, else Latin-1, which cannot fail.</summary>

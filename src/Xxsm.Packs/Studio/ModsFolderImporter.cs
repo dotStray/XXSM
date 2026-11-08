@@ -1,40 +1,6 @@
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Hashes;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Text;
-using Xxsm.Packs.Characters;
 using Xxsm.Packs.Hashes;
-using Xxsm.Packs.Model;
 
 namespace Xxsm.Packs.Studio;
-
-/// <summary>Imports a populated Mods folder: one character per character folder, with its mods' hashes.</summary>
-public interface IModsFolderImporter
-{
-    /// <summary>Reads every character folder and its mods, and works out what importing them would do.</summary>
-    /// <param name="draft">The draft it would be imported into.</param>
-    /// <param name="modsDirectory">The Mods folder. Nothing in it is modified.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <exception cref="ModOperationException">The folder does not exist or cannot be listed.</exception>
-    Task<CharacterImportPlan> PlanAsync(
-        PackDraft draft,
-        string modsDirectory,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Applies the rows a person chose. Pure: returns a new draft and writes nothing.</summary>
-    /// <param name="draft">The draft to apply it to — normally the one the plan was made against.</param>
-    /// <param name="plan">The preview.</param>
-    /// <param name="choices">What was decided per row; a row with no choice takes its defaults.</param>
-    /// <param name="now">When, for the draft's import history.</param>
-    StudioImportOutcome Apply(
-        PackDraft draft,
-        CharacterImportPlan plan,
-        IReadOnlyList<CharacterImportChoice>? choices,
-        DateTimeOffset now);
-}
 
 /// <summary>The default <see cref="IModsFolderImporter"/>: every mod's hashes in a folder, pooled.</summary>
 public sealed class ModsFolderImporter(
@@ -42,7 +8,6 @@ public sealed class ModsFolderImporter(
     IModSignalExtractor signals,
     ILogger logger) : IModsFolderImporter
 {
-    private readonly IModRepository _repository = repository;
     private readonly IModSignalExtractor _signals = signals;
     private readonly ILogger _logger = logger.ForContext<ModsFolderImporter>();
 
@@ -55,16 +20,14 @@ public sealed class ModsFolderImporter(
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentException.ThrowIfNullOrWhiteSpace(modsDirectory);
 
-        var resolved = PathComparer.TryResolveExisting(modsDirectory, out var found)
-            ? found
-            : PathComparer.Normalize(Path.GetFullPath(modsDirectory));
+        var resolved = PathComparer.Resolve(modsDirectory);
 
         if (!Directory.Exists(resolved))
         {
             throw new ModOperationException($"There is no folder at '{PathDisplay.Show(resolved)}'.", resolved);
         }
 
-        var inventory = await _repository.ScanAsync(resolved, cancellationToken).ConfigureAwait(false);
+        var inventory = await repository.ScanAsync(resolved, cancellationToken).ConfigureAwait(false);
         var diagnostics = new List<Diagnostic>(inventory.Diagnostics);
 
         if (inventory.UnfiledMods.Count > 0)

@@ -1,5 +1,3 @@
-using Xxsm.Core.Settings;
-
 namespace Xxsm.Desktop.ViewModels.Pages;
 
 /// <summary>What the grid should show: search, attribute chips, sort order and pins; kept pure for tests.</summary>

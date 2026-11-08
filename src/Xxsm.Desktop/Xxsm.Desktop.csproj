@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Document behavior and constraints; omit obvious member and parameter descriptions. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
   <!-- The Avalonia interface. No System.IO and no business logic: the disk is reached through Core. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -48,6 +53,45 @@
   <ItemGroup>
     <ProjectReference Include="../Xxsm.Core/Xxsm.Core.csproj" />
     <ProjectReference Include="../Xxsm.Packs/Xxsm.Packs.csproj" />
+  </ItemGroup>
+
+  <!-- Namespaces used throughout this project. -->
+  <ItemGroup>
+    <Using Include="Avalonia.Controls" />
+    <Using Include="CommunityToolkit.Mvvm.ComponentModel" />
+    <Using Include="CommunityToolkit.Mvvm.Input" />
+    <Using Include="System.Collections.ObjectModel" />
+    <Using Include="Xxsm.Core.Io" />
+    <Using Include="Xxsm.Core.Mods" />
+    <Using Include="Xxsm.Desktop.Services" />
+    <Using Include="Avalonia" />
+    <Using Include="Avalonia.Input" />
+    <Using Include="Avalonia.Interactivity" />
+    <Using Include="Avalonia.Media.Imaging" />
+    <Using Include="Avalonia.Threading" />
+    <Using Include="Avalonia.VisualTree" />
+    <Using Include="Serilog" />
+    <Using Include="System.ComponentModel" />
+    <Using Include="System.Globalization" />
+    <Using Include="Xxsm.Core" />
+    <Using Include="Xxsm.Core.GameBanana" />
+    <Using Include="Xxsm.Core.Ini" />
+    <Using Include="Xxsm.Core.Profiles" />
+    <Using Include="Xxsm.Core.Settings" />
+    <Using Include="Xxsm.Core.Text" />
+    <Using Include="Xxsm.Desktop.ViewModels" />
+    <Using Include="Xxsm.Desktop.ViewModels.Pages" />
+    <Using Include="Xxsm.Packs.Characters" />
+    <Using Include="Xxsm.Packs.Downloads" />
+    <Using Include="Xxsm.Packs.GameBanana" />
+    <Using Include="Xxsm.Packs.Installation" />
+    <Using Include="Xxsm.Packs.Loading" />
+    <Using Include="Xxsm.Packs.Merge" />
+    <Using Include="Xxsm.Packs.Model" />
+    <Using Include="Xxsm.Packs.Pictures" />
+    <Using Include="Xxsm.Packs.Registry" />
+    <Using Include="Xxsm.Packs.Sorting" />
+    <Using Include="Xxsm.Packs.Studio" />
   </ItemGroup>
 
 </Project>

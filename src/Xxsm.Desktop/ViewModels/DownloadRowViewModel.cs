@@ -1,13 +1,8 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Core.Text;
-using Xxsm.Packs.Downloads;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One line of the download list, read live from the job so every view shows the same number.</summary>
-public sealed partial class DownloadRowViewModel(DownloadJob job, ITextCatalogue text) : ObservableObject
+public sealed partial class DownloadRowViewModel(DownloadJob job, ITextCatalogue text) : ObservableState
 {
-    private readonly ITextCatalogue _text = text;
 
     /// <summary>The download itself.</summary>
     public DownloadJob Job { get; } = job;
@@ -17,7 +12,7 @@ public sealed partial class DownloadRowViewModel(DownloadJob job, ITextCatalogue
 
     /// <summary>What to call it.</summary>
     public string DisplayName =>
-        Job.Record.Name ?? Job.Record.FileName ?? _text[nameof(Strings.Downloads_Unnamed)];
+        Job.Record.Name ?? Job.Record.FileName ?? text[nameof(Strings.Downloads_Unnamed)];
 
     /// <summary>The author and version, when the page carried them.</summary>
     public string? Subtitle => (Job.Record.Author, Job.Record.Version) switch
@@ -37,18 +32,19 @@ public sealed partial class DownloadRowViewModel(DownloadJob job, ITextCatalogue
     /// <summary>What state it is in, in a word.</summary>
     public string StateText => Job.State switch
     {
-        DownloadState.Running => _text[nameof(Strings.Downloads_State_Running)],
-        DownloadState.Ready => _text[nameof(Strings.Downloads_State_Ready)],
-        DownloadState.Installed => _text[nameof(Strings.Downloads_State_Installed)],
-        DownloadState.Cancelled => _text[nameof(Strings.Downloads_State_Cancelled)],
-        DownloadState.Failed => _text[nameof(Strings.Downloads_State_Failed)],
-        DownloadState.Blocked => _text[nameof(Strings.Downloads_State_Blocked)],
+        DownloadState.Running => text[nameof(Strings.Downloads_State_Running)],
+        DownloadState.Ready when IsUpdate => text[nameof(Strings.ModUpdate_Review)],
+        DownloadState.Ready => text[nameof(Strings.Downloads_State_Ready)],
+        DownloadState.Installed => text[nameof(Strings.Downloads_State_Installed)],
+        DownloadState.Cancelled => text[nameof(Strings.Downloads_State_Cancelled)],
+        DownloadState.Failed => text[nameof(Strings.Downloads_State_Failed)],
+        DownloadState.Blocked => text[nameof(Strings.Downloads_State_Blocked)],
         _ => string.Empty,
     };
 
     /// <summary>How much has arrived, against how much there is.</summary>
     public string ProgressText => Job.TotalBytes is > 0
-        ? _text.Format(
+        ? text.Format(
             nameof(Strings.Downloads_Progress),
             ByteSize.Describe(Job.Bytes),
             ByteSize.Describe(Job.TotalBytes.Value))
@@ -56,7 +52,7 @@ public sealed partial class DownloadRowViewModel(DownloadJob job, ITextCatalogue
 
     /// <summary>How fast it is going, or null before that can be said.</summary>
     public string? RateText => Job.BytesPerSecond is { } rate
-        ? _text.Format(nameof(Strings.Downloads_Rate), ByteSize.Describe((long)rate))
+        ? text.Format(nameof(Strings.Downloads_Rate), ByteSize.Describe((long)rate))
         : null;
 
     /// <summary>Whether there is a speed to show.</summary>
@@ -64,7 +60,7 @@ public sealed partial class DownloadRowViewModel(DownloadJob job, ITextCatalogue
 
     /// <summary>How much longer, or null when that cannot be estimated.</summary>
     public string? RemainingText => Job.Remaining is { } left
-        ? _text.Format(nameof(Strings.Downloads_Remaining), ByteSize.DescribeDuration(left))
+        ? text.Format(nameof(Strings.Downloads_Remaining), ByteSize.DescribeDuration(left))
         : null;
 
     /// <summary>Whether there is an estimate to show.</summary>
@@ -92,6 +88,15 @@ public sealed partial class DownloadRowViewModel(DownloadJob job, ITextCatalogue
     /// <summary>Whether it belongs to a game other than the one that is open.</summary>
     public bool IsForAnotherGame => !IsForThisGame;
 
+    /// <summary>Whether this download belongs to the current mod update rather than a new install.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InstallText))]
+    [NotifyPropertyChangedFor(nameof(StateText))]
+    private bool _isUpdate;
+
+    /// <summary>The action restores update review for an update's archive.</summary>
+    public string InstallText => text[IsUpdate ? nameof(Strings.ModUpdate_Review) : nameof(Strings.Downloads_Install)];
+
     /// <summary>Whether the archive is still there to install from, into this game.</summary>
     public bool CanInstall => IsForThisGame && Job.Record.HasArchive;
 
@@ -111,29 +116,17 @@ public sealed partial class DownloadRowViewModel(DownloadJob job, ITextCatalogue
     /// <summary>Tells the interface that the numbers have moved.</summary>
     public void RaiseProgress()
     {
-        OnPropertyChanged(nameof(ProgressText));
-        OnPropertyChanged(nameof(RateText));
-        OnPropertyChanged(nameof(HasRate));
-        OnPropertyChanged(nameof(RemainingText));
-        OnPropertyChanged(nameof(HasRemaining));
-        OnPropertyChanged(nameof(Percent));
-        OnPropertyChanged(nameof(IsIndeterminate));
+        OnPropertiesChanged(
+            nameof(ProgressText), nameof(RateText), nameof(HasRate), nameof(RemainingText), nameof(HasRemaining),
+            nameof(Percent), nameof(IsIndeterminate));
     }
 
     /// <summary>Tells the interface that everything about it may have changed.</summary>
     public void RaiseAll()
     {
         RaiseProgress();
-        OnPropertyChanged(nameof(DisplayName));
-        OnPropertyChanged(nameof(Subtitle));
-        OnPropertyChanged(nameof(HasSubtitle));
-        OnPropertyChanged(nameof(IsRunning));
-        OnPropertyChanged(nameof(StateText));
-        OnPropertyChanged(nameof(Error));
-        OnPropertyChanged(nameof(HasError));
-        OnPropertyChanged(nameof(CanInstall));
-        OnPropertyChanged(nameof(CanRetry));
-        OnPropertyChanged(nameof(HasPage));
-        OnPropertyChanged(nameof(PageUrl));
+        OnPropertiesChanged(
+            nameof(DisplayName), nameof(Subtitle), nameof(HasSubtitle), nameof(IsRunning), nameof(StateText),
+            nameof(Error), nameof(HasError), nameof(CanInstall), nameof(CanRetry), nameof(HasPage), nameof(PageUrl));
     }
 }

@@ -1,8 +1,3 @@
-using Serilog;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Sorting;
-
 namespace Xxsm.Packs.Studio;
 
 /// <summary><em>Try it</em>: runs the real sorter in dry-run against a folder of mods using a draft.</summary>
@@ -31,9 +26,6 @@ public sealed class PackTrial(
     ISortRunner runner,
     ILogger logger) : IPackTrial
 {
-    private readonly IStudioDraftStore _store = store;
-    private readonly IGameDataService _gameData = gameData;
-    private readonly ISortRunner _runner = runner;
     private readonly ILogger _logger = logger.ForContext<PackTrial>();
 
     /// <inheritdoc />
@@ -41,9 +33,9 @@ public sealed class PackTrial(
     {
         ArgumentNullException.ThrowIfNull(draft);
 
-        var pack = MergedVariantDifferences.UsablePack(draft, _store.GetDraftDirectory(draft.GameId));
+        var pack = MergedVariantDifferences.UsablePack(draft, store.GetDraftDirectory(draft.GameId));
 
-        return _gameData.Merge(draft.GameId, pack, new PackOverlay { GameId = draft.GameId });
+        return gameData.Merge(draft.GameId, pack, new PackOverlay { GameId = draft.GameId });
     }
 
     /// <inheritdoc />
@@ -56,7 +48,7 @@ public sealed class PackTrial(
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentException.ThrowIfNullOrWhiteSpace(modsDirectory);
 
-        var plan = await _runner.PlanAsync(modsDirectory, ToGameData(draft), settings, cancellationToken)
+        var plan = await runner.PlanAsync(modsDirectory, ToGameData(draft), settings, cancellationToken)
             .ConfigureAwait(false);
 
         _logger.Information(

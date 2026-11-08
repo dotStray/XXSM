@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Packs.Downloads;
 
 /// <summary>What became of one download.</summary>

@@ -1,7 +1,3 @@
-using System.Globalization;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Cli.Output;
 
 /// <summary>Turns a <see cref="ModsInventory"/> into the CLI's report and prints it, for list and scan alike.</summary>

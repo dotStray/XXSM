@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Core.Hashes;
 
 /// <summary>One component object from an upstream <c>hash.json</c>. Read hashes through <see cref="Hashes"/>.</summary>

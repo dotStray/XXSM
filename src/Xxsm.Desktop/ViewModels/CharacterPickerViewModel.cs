@@ -1,9 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Merge;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One candidate character in a character picker.</summary>
@@ -117,14 +111,9 @@ public sealed partial class CharacterPickerViewModel : ObservableObject
 
     private void Refresh()
     {
-        Targets.Clear();
-
-        foreach (var target in _all.Where(target =>
+        CollectionItems.Replace(Targets, () => _all.Where(target =>
                      SearchText.Length == 0 ||
-                     target.DisplayName.Contains(SearchText, StringComparison.CurrentCultureIgnoreCase)))
-        {
-            Targets.Add(target);
-        }
+                     target.DisplayName.Contains(SearchText, StringComparison.CurrentCultureIgnoreCase)));
 
         OnPropertyChanged(nameof(HasTargets));
     }

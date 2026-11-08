@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>The offer to clear corrections an installed pack now makes itself.</summary>

@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>Normalising and tokenising names for the name match: exact, or a whole token of four or more.</summary>
@@ -119,7 +117,7 @@ public static class SortName
 
         for (var i = 0; i < chunk.Length; i++)
         {
-            if (current.Length > 0 && IsBoundary(chunk, i))
+            if (current.Length > 0 && WordBoundary.IsStart(chunk, i))
             {
                 parts.Add(current.ToString());
                 current.Clear();
@@ -136,27 +134,7 @@ public static class SortName
         return parts;
     }
 
-    /// <summary>Whether a token starts here: a case step up, a letter-digit switch, or an acronym's end.</summary>
-    private static bool IsBoundary(string value, int i)
-    {
-        var previous = value[i - 1];
-        var current = value[i];
 
-        if (char.IsAsciiDigit(current) != char.IsAsciiDigit(previous))
-        {
-            return true;
-        }
-
-        if (char.IsAsciiLetterUpper(current) && char.IsAsciiLetterLower(previous))
-        {
-            return true;
-        }
-
-        return char.IsAsciiLetterUpper(current)
-            && char.IsAsciiLetterUpper(previous)
-            && i + 1 < value.Length
-            && char.IsAsciiLetterLower(value[i + 1]);
-    }
 }
 
 /// <summary>One token of a name, as written and as compared.</summary>

@@ -1,6 +1,3 @@
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Downloads;
-
 namespace Xxsm.Packs.GameBanana;
 
 /// <summary>One installed mod that came from the GameBanana page being asked about.</summary>
@@ -54,8 +51,6 @@ public interface IModCopies
 /// <summary>The default <see cref="IModCopies"/>.</summary>
 public sealed class ModCopyFinder(IDownloadManager downloads, IModRepository mods) : IModCopies
 {
-    private readonly IDownloadManager _downloads = downloads;
-    private readonly IModRepository _mods = mods;
 
     /// <inheritdoc />
     public async Task<ModCopies> FindAsync(
@@ -66,7 +61,7 @@ public sealed class ModCopyFinder(IDownloadManager downloads, IModRepository mod
             return ModCopies.None;
         }
 
-        var jobs = await _downloads.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var jobs = await downloads.LoadAsync(cancellationToken).ConfigureAwait(false);
 
         // Newest first; running beats ready.
         var ours = jobs.Where(job => job.Record.ModId == modId && IsForGame(job, gameId)).ToList();
@@ -91,7 +86,7 @@ public sealed class ModCopyFinder(IDownloadManager downloads, IModRepository mod
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modsDirectory);
 
-        var inventory = await _mods.ScanAsync(modsDirectory, cancellationToken).ConfigureAwait(false);
+        var inventory = await mods.ScanAsync(modsDirectory, cancellationToken).ConfigureAwait(false);
 
         return await FindAsync(modId, gameId, inventory, cancellationToken).ConfigureAwait(false);
     }

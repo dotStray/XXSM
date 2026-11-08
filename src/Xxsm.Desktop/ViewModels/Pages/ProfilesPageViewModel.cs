@@ -1,12 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Profiles;
-using Xxsm.Desktop.Services;
-
 namespace Xxsm.Desktop.ViewModels.Pages;
 
 /// <summary>Profiles: save which mods are switched on, and switch back to a saved set later.</summary>
@@ -170,21 +161,12 @@ public sealed partial class ProfilesPageViewModel : PageViewModel, IProfileActio
 
         if (list is not null)
         {
-            foreach (var profile in list.Profiles)
-            {
-                Profiles.Add(new ProfileRowViewModel(profile, this, Text));
-            }
+            CollectionItems.Append(Profiles, list.Profiles, profile => new ProfileRowViewModel(profile, this, Text));
 
-            foreach (var problem in list.Problems)
-            {
-                Problems.Add(problem.Message);
-            }
+            CollectionItems.Append(Problems, list.Problems, problem => problem.Message);
         }
 
-        OnPropertyChanged(nameof(HasFolder));
-        OnPropertyChanged(nameof(HasProfiles));
-        OnPropertyChanged(nameof(ShowEmpty));
-        OnPropertyChanged(nameof(HasProblems));
+        OnPropertiesChanged(nameof(HasFolder), nameof(HasProfiles), nameof(ShowEmpty), nameof(HasProblems));
         SaveNewCommand.NotifyCanExecuteChanged();
         SaveEmptyCommand.NotifyCanExecuteChanged();
     }
@@ -226,34 +208,27 @@ public sealed partial class ProfilesPageViewModel : PageViewModel, IProfileActio
     Task IProfileActions.DeleteAsync(ProfileRowViewModel row) => Change(async (mods, ct) =>
     {
         var trashed = await _profiles.DeleteAsync(mods, row.Profile.Id, ct).ConfigureAwait(true);
-        Notification? notice = null;
-
-        var undo = new AsyncRelayCommand(async () =>
-        {
-            var ok = await _work.RunAsync(
-                Text[nameof(Strings.Notifications_Undo)],
-                async undoCt =>
-                {
-                    await _profiles.RestoreAsync(trashed, undoCt).ConfigureAwait(true);
-                    await ReloadAsync(undoCt).ConfigureAwait(true);
-                    _notifications.Add(
-                        NotificationSeverity.Information,
-                        Heading,
-                        Text.Format(nameof(Strings.Profiles_Restored), row.Name));
-                },
-                CancellationToken.None).ConfigureAwait(true);
-
-            if (ok && notice is not null)
-            {
-                _notifications.Dismiss(notice);
-            }
-        });
-
-        notice = _notifications.Add(
+        _notifications.AddWithUndo(
             NotificationSeverity.Information,
             Heading,
             Text.Format(nameof(Strings.Profiles_Deleted), row.Name),
-            action: undo,
+            undo: async () =>
+            {
+                var ok = await _work.RunAsync(
+                    Text[nameof(Strings.Notifications_Undo)],
+                    async undoCt =>
+                    {
+                        await _profiles.RestoreAsync(trashed, undoCt).ConfigureAwait(true);
+                        await ReloadAsync(undoCt).ConfigureAwait(true);
+                        _notifications.Add(
+                            NotificationSeverity.Information,
+                            Heading,
+                            Text.Format(nameof(Strings.Profiles_Restored), row.Name));
+                    },
+                    CancellationToken.None).ConfigureAwait(true);
+
+                return ok;
+            },
             actionText: Text[nameof(Strings.Notifications_Undo)]);
     });
 
@@ -344,34 +319,28 @@ public sealed partial class ProfilesPageViewModel : PageViewModel, IProfileActio
                     return;
                 }
 
-                Notification? notice = null;
-                var undo = new AsyncRelayCommand(async () =>
-                {
-                    var ok = await _work.RunAsync(
-                        Text[nameof(Strings.Notifications_Undo)],
-                        async undoCt =>
-                        {
-                            await undoEdit(mods, profile, result).ConfigureAwait(true);
-                            await ReloadAsync(undoCt).ConfigureAwait(true);
-
-                            if (Mods.Profile?.Id == profile.Id)
-                            {
-                                await ShowModsAsync(profile.Id, undoCt).ConfigureAwait(true);
-                            }
-                        },
-                        CancellationToken.None).ConfigureAwait(true);
-
-                    if (ok && notice is not null)
-                    {
-                        _notifications.Dismiss(notice);
-                    }
-                });
-
-                notice = _notifications.Add(
+                _notifications.AddWithUndo(
                     NotificationSeverity.Information,
                     profile.Name,
                     message(profile, result),
-                    action: undo,
+                    undo: async () =>
+                    {
+                        var ok = await _work.RunAsync(
+                            Text[nameof(Strings.Notifications_Undo)],
+                            async undoCt =>
+                            {
+                                await undoEdit(mods, profile, result).ConfigureAwait(true);
+                                await ReloadAsync(undoCt).ConfigureAwait(true);
+
+                                if (Mods.Profile?.Id == profile.Id)
+                                {
+                                    await ShowModsAsync(profile.Id, undoCt).ConfigureAwait(true);
+                                }
+                            },
+                            CancellationToken.None).ConfigureAwait(true);
+
+                        return ok;
+                    },
                     actionText: Text[nameof(Strings.Notifications_Undo)]);
 
                 if (result.RecordedByFolder.Count > 0)

@@ -1,7 +1,3 @@
-using System.Text.Json;
-using Serilog;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Registry;
 
 /// <summary>The default <see cref="IRegistryClient"/>.</summary>
@@ -9,8 +5,6 @@ public sealed class RegistryClient(IPackResourceFetcher fetcher, ILogger logger)
 {
     /// <summary>The file a registry folder is expected to contain.</summary>
     public const string IndexFileName = "index.json";
-
-    private readonly IPackResourceFetcher _fetcher = fetcher;
     private readonly ILogger _logger = logger.ForContext<RegistryClient>();
 
     /// <inheritdoc />
@@ -52,7 +46,7 @@ public sealed class RegistryClient(IPackResourceFetcher fetcher, ILogger logger)
                 "Use the https address of the pack source.");
         }
 
-        var json = await _fetcher.ReadTextAsync(uri, cancellationToken).ConfigureAwait(false);
+        var json = await fetcher.ReadTextAsync(uri, cancellationToken).ConfigureAwait(false);
 
         RegistryIndex? index;
 

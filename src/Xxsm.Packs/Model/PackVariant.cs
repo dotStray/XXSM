@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Packs.Model;
 
 /// <summary>One entry in <c>variants.json</c>: a single moddable identity, a base or an outfit.</summary>

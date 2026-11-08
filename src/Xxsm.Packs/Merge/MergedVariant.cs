@@ -1,5 +1,3 @@
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Merge;
 
 /// <summary>One moddable identity: the pack's data with the overlay applied and every field derived.</summary>

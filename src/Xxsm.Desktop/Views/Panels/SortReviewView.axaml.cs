@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>The sort review, shared by the Mods page and the character grid.</summary>

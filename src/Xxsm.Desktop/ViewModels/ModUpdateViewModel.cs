@@ -1,46 +1,8 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core;
-using Xxsm.Core.GameBanana;
-using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Downloads;
-using Xxsm.Packs.GameBanana;
-
 namespace Xxsm.Desktop.ViewModels;
-
-/// <summary>One line of the new version's INI that becomes the user's value.</summary>
-/// <param name="Name">The INI, section and line: <c>mod.ini [KeyHat] key</c>.</param>
-/// <param name="From">The new version's own value.</param>
-/// <param name="To">The user's value, which it becomes.</param>
-public sealed record ModUpdateIniLine(string Name, string From, string To);
-
-/// <summary>One file an update changes, as the confirmation lists it.</summary>
-/// <param name="change">The change.</param>
-/// <param name="kindText">What happens to it, in words.</param>
-public sealed class ModUpdateChangeRowViewModel(ModUpdateFileChange change, string kindText)
-{
-    /// <summary>Its path inside the mod.</summary>
-    public string Path { get; } = change.RelativePath;
-
-    /// <summary>Added, replaced or removed, in words.</summary>
-    public string KindText { get; } = kindText;
-
-    /// <summary>Whether it is added.</summary>
-    public bool IsAdded { get; } = change.Kind == ModUpdateChangeKind.Added;
-
-    /// <summary>Whether it is removed.</summary>
-    public bool IsRemoved { get; } = change.Kind == ModUpdateChangeKind.Removed;
-
-    /// <summary>Whether it is an .ini the user may have edited.</summary>
-    public bool MayBeEdited { get; } = change.MayBeEdited;
-}
 
 /// <summary>"Update this mod?": downloads, lists every file change, and replaces the mod only on confirm.</summary>
 /// <remarks>Runs on its own token, never a page's. The old version goes to the trash, with Undo.</remarks>
-public sealed partial class ModUpdateViewModel : ObservableObject, IDisposable
+public sealed partial class ModUpdateViewModel : ObservableState, IDisposable
 {
     private readonly IModUpdater _updater;
     private readonly IDownloadManager _downloads;
@@ -119,6 +81,15 @@ public sealed partial class ModUpdateViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isOpen;
 
+    /// <summary>The download owned by this update, kept through comparison and review.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanHide))]
+    [NotifyCanExecuteChangedFor(nameof(HideCommand))]
+    private string? _attachedDownloadId;
+
+    /// <summary>Whether Downloads can bring this update back, and no replacement is in progress.</summary>
+    public bool CanHide => AttachedDownloadId is not null && !IsApplying;
+
     /// <summary>Whether the installed version has key or default changes made in XXSM.</summary>
     [ObservableProperty]
     private bool _hasIniChanges;
@@ -147,6 +118,8 @@ public sealed partial class ModUpdateViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUpdate))]
     [NotifyPropertyChangedFor(nameof(CanChooseAnotherFile))]
+    [NotifyPropertyChangedFor(nameof(CanHide))]
+    [NotifyCanExecuteChangedFor(nameof(HideCommand))]
     private bool _isApplying;
 
     /// <summary>The mod's name, for the title.</summary>
@@ -328,38 +301,73 @@ public sealed partial class ModUpdateViewModel : ObservableObject, IDisposable
         var name = ModName ?? plan.DisplayName;
         Close();
 
-        Notification? notice = null;
-        var undo = new AsyncRelayCommand(async () =>
-        {
-            var undone = await _work.RunAsync(
-                _text[nameof(Strings.ModUpdate_Heading)],
-                async ct =>
-                {
-                    await _updater.UndoAsync(result, mods, ct).ConfigureAwait(true);
-                    await _rescan(ct).ConfigureAwait(true);
-                },
-                CancellationToken.None).ConfigureAwait(true);
-
-            if (undone && notice is not null)
-            {
-                _notifications.Dismiss(notice);
-                _notifications.Add(
-                    NotificationSeverity.Information,
-                    _text[nameof(Strings.ModUpdate_Heading)],
-                    _text.Format(nameof(Strings.ModUpdate_Undone), name));
-            }
-        });
-
-        notice = _notifications.Add(
+        _notifications.AddWithUndo(
             NotificationSeverity.Information,
             _text[nameof(Strings.ModUpdate_Heading)],
             (result.Version is { Length: > 0 } version
                 ? _text.Format(nameof(Strings.ModUpdate_Done_Version), name, version)
                 : _text.Format(nameof(Strings.ModUpdate_Done), name)) + Carried(result.Carried),
-            action: undo,
-            actionText: _text[nameof(Strings.Notifications_Undo)]);
+            undo: async () =>
+            {
+                var undone = await _work.RunAsync(
+                    _text[nameof(Strings.ModUpdate_Heading)],
+                    async ct =>
+                    {
+                        await _updater.UndoAsync(result, mods, ct).ConfigureAwait(true);
+                        await _rescan(ct).ConfigureAwait(true);
+                    },
+                    CancellationToken.None).ConfigureAwait(true);
+
+                return undone;
+            },
+            actionText: _text[nameof(Strings.Notifications_Undo)],
+            afterDismiss: () =>
+            {
+                _notifications.Add(
+                    NotificationSeverity.Information,
+                    _text[nameof(Strings.ModUpdate_Heading)],
+                    _text.Format(nameof(Strings.ModUpdate_Undone), name));
+            });
 
         await _rescan(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    /// <summary>Takes only the panel away; its download and comparison keep running.</summary>
+    [RelayCommand(CanExecute = nameof(CanHide))]
+    public void Hide()
+    {
+        if (CanHide)
+        {
+            IsOpen = false;
+        }
+    }
+
+    /// <summary>Restores the existing update instead of opening an ordinary install for its archive.</summary>
+    public bool TryShowDownload(string id)
+    {
+        if (AttachedDownloadId != id)
+        {
+            return false;
+        }
+
+        IsOpen = true;
+        return true;
+    }
+
+    /// <summary>Retries this update's download with its original target and selected file, without showing the panel.</summary>
+    public bool TryRetryDownload(string id)
+    {
+        if (AttachedDownloadId != id)
+        {
+            return false;
+        }
+
+        if (!IsPreparing && !IsApplying && _downloads.Jobs.FirstOrDefault(job => job.Id == id) is { } job)
+        {
+            _settled = PrepareAsync(job.Record.FileId);
+        }
+
+        return true;
     }
 
     /// <summary>Stops whatever is being prepared and takes the panel away. The download stays on the list.</summary>
@@ -373,6 +381,7 @@ public sealed partial class ModUpdateViewModel : ObservableObject, IDisposable
         ClearPlan();
         _source = null;
         _modFolder = null;
+        AttachedDownloadId = null;
 
         IsOpen = false;
         IsPreparing = false;
@@ -396,246 +405,10 @@ public sealed partial class ModUpdateViewModel : ObservableObject, IDisposable
     /// <inheritdoc />
     public void Dispose() => Close();
 
-    /// <summary>Takes the comparison, and anything said about it, off the screen.</summary>
-    private void ClearPlan()
-    {
-        _plan?.Dispose();
-        _plan = null;
-        Changes.Clear();
-        Problem = null;
-        BlockedPageUrl = null;
-        FileNote = null;
-        FileText = null;
-        EditWarning = null;
-        UnchangedText = null;
-        HasIniChanges = false;
-        KeepIniChanges = true;
-        IniReplaced.Clear();
-        IniMissingText = null;
-        OnPropertyChanged(nameof(HasIniReplaced));
-    }
-
-    private async Task PrepareAsync(long? fileId)
-    {
-        if (_modFolder is not { } modFolder)
-        {
-            return;
-        }
-
-        _preparing?.Cancel();
-        var preparing = new CancellationTokenSource();
-        _preparing = preparing;
-
-        ClearPlan();
-        IsChoosingFile = false;
-        IsPreparing = true;
-        ProgressPercent = null;
-        ProgressText = _text[nameof(Strings.ModUpdate_Reading)];
-        RaisePlanChanged();
-
-        ModUpdatePlan? plan = null;
-        var source = _source;
-        var choose = false;
-
-        await _work.RunAsync(
-            _text[nameof(Strings.ModUpdate_Heading)],
-            async ct =>
-            {
-                try
-                {
-                    if (source is null)
-                    {
-                        source = await _updater.ReadAsync(modFolder, ct).ConfigureAwait(true);
-
-                        // Several files: the user chooses, before one downloads.
-                        if (source.Page.HasFileChoice && fileId is null)
-                        {
-                            choose = true;
-                            return;
-                        }
-                    }
-
-                    plan = await _updater
-                        .PlanAsync(source, _game.GameId, fileId, Watch, ct)
-                        .ConfigureAwait(true);
-                }
-                catch (GameBananaDownloadBlockedException ex)
-                {
-                    Problem = ex.Message;
-                    BlockedPageUrl = ex.PageUrl.AbsoluteUri;
-                }
-                catch (XxsmException ex)
-                {
-                    Problem = ex.Message;
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    // Closed, or another file chosen: whoever cancelled has the panel now.
-                }
-            },
-            preparing.Token).ConfigureAwait(true);
-
-        StopWatching();
-
-        if (!ReferenceEquals(_preparing, preparing))
-        {
-            plan?.Dispose();
-            return;
-        }
-
-        _preparing = null;
-        preparing.Dispose();
-        IsPreparing = false;
-        ProgressText = null;
-        ProgressPercent = null;
-
-        if (source is not null && _source is null)
-        {
-            ShowSource(source);
-        }
-
-        if (choose && source is not null)
-        {
-            FileChooser.Show(source.Page, source.InstalledFile?.IdRow);
-            IsChoosingFile = true;
-            RaisePlanChanged();
-            return;
-        }
-
-        if (plan is null)
-        {
-            RaisePlanChanged();
-            return;
-        }
-
-        Show(plan);
-        await ReadIniChangesAsync(plan).ConfigureAwait(true);
-    }
-
-    /// <summary>Offers to keep the key and default changes when the installed version has any.</summary>
-    private async Task ReadIniChangesAsync(ModUpdatePlan plan)
-    {
-        try
-        {
-            var changes = await _iniOriginals.ReadAsync(plan.ModFolder, CancellationToken.None).ConfigureAwait(true);
-
-            if (!ReferenceEquals(_plan, plan) || !(changes.HasKeyChanges || changes.HasDefaultChanges))
-            {
-                return;
-            }
-
-            var preview = await _iniOriginals.PreviewCarryAsync(plan.ModFolder, plan.Root.Path, CancellationToken.None).ConfigureAwait(true);
-
-            if (!ReferenceEquals(_plan, plan))
-            {
-                return;
-            }
-
-            HasIniChanges = true;
-            EditWarning = null;
-
-            foreach (var item in preview.Replaced)
-            {
-                IniReplaced.Add(new ModUpdateIniLine(
-                    $"{item.File} [{item.Change.Section}] {item.Change.Name}", item.NewAuthorValue ?? string.Empty, item.Change.Current));
-            }
-
-            IniMissingText = preview.Missing.Count > 0
-                ? _text.Format(nameof(Strings.ModUpdate_Carried_Missing), string.Join(", ", preview.Missing.Select(item => $"[{item.Change.Section}] {item.Change.Name} = {item.Change.Current}")))
-                : null;
-            OnPropertyChanged(nameof(HasIniReplaced));
-        }
-        catch (ModOperationException)
-        {
-            HasIniChanges = false;
-        }
-    }
-
-    /// <summary>What became of the key and default changes, for the notice; empty when there is nothing to say.</summary>
-    private string Carried(IniCarryReport? carried)
-    {
-        if (carried is null || carried.IsEmpty)
-        {
-            return string.Empty;
-        }
-
-        static string Lines(IEnumerable<IniCarried> items) =>
-            string.Join(", ", items.Select(item => $"[{item.Change.Section}] {item.Change.Name} = {item.Change.Current}"));
-
-        var text = " " + _text[nameof(Strings.ModUpdate_Carried)];
-
-        if (carried.Clashed.Count > 0)
-        {
-            text += " " + _text.Format(nameof(Strings.ModUpdate_Carried_Clashed), Lines(carried.Clashed));
-        }
-
-        if (carried.Missing.Count > 0)
-        {
-            text += " " + _text.Format(nameof(Strings.ModUpdate_Carried_Missing), Lines(carried.Missing));
-        }
-
-        if (carried.OtherChangesLeft.Count > 0)
-        {
-            text += " " + _text.Format(nameof(Strings.ModUpdate_Carried_Other), string.Join(", ", carried.OtherChangesLeft));
-        }
-
-        return text;
-    }
-
-    private void ShowSource(ModUpdateSource source)
-    {
-        _source = source;
-
-        VersionText = (source.InstalledVersion, source.Page.Version) switch
-        {
-            ({ Length: > 0 } from, { Length: > 0 } to) => _text.Format(nameof(Strings.ModUpdate_Versions), from, to),
-            (_, { Length: > 0 } to) => to,
-            _ => null,
-        };
-
-        PageDateText = source.Page.DateModified is { } changed
-            ? _text.Format(
-                nameof(Strings.ModUpdate_PageChanged),
-                Resources.TextDates.Date(changed))
-            : null;
-    }
-
-    private void Show(ModUpdatePlan plan)
-    {
-        _plan = plan;
-        ModName ??= plan.DisplayName;
-
-        FileText = _source?.Page.HasFileChoice == true
-            ? _text.Format(
-                nameof(Strings.ModUpdate_FromFile),
-                plan.File.Description?.Trim() is { Length: > 0 } description ? description : plan.File.File ?? string.Empty)
-            : null;
-
-        FileNote = plan.RootWasChosen
-            ? _text.Format(nameof(Strings.ModUpdate_RootChosen), plan.Root.Name)
-            : null;
-
-        EditWarning = plan.ReplacesAnEditedIni ? _text[nameof(Strings.ModUpdate_EditedIni)] : null;
-        UnchangedText = plan.UnchangedCount > 0
-            ? _text.Format(nameof(Strings.ModUpdate_Unchanged), _text.Files(plan.UnchangedCount))
-            : null;
-
-        foreach (var change in plan.Changes)
-        {
-            Changes.Add(new ModUpdateChangeRowViewModel(change, _text[change.Kind switch
-            {
-                ModUpdateChangeKind.Added => nameof(Strings.ModUpdate_Added),
-                ModUpdateChangeKind.Removed => nameof(Strings.ModUpdate_Removed),
-                _ => nameof(Strings.ModUpdate_Replaced),
-            }]));
-        }
-
-        RaisePlanChanged();
-    }
-
     private void Watch(DownloadJob job)
     {
         _job = job;
+        AttachedDownloadId = job.Id;
         _downloads.Progress += OnProgress;
         _ui.Post(() => ShowProgress(job));
     }
@@ -672,11 +445,8 @@ public sealed partial class ModUpdateViewModel : ObservableObject, IDisposable
 
     private void RaisePlanChanged()
     {
-        OnPropertyChanged(nameof(HasPlan));
-        OnPropertyChanged(nameof(HasSource));
-        OnPropertyChanged(nameof(IsIdentical));
-        OnPropertyChanged(nameof(CanUpdate));
-        OnPropertyChanged(nameof(CanContinue));
-        OnPropertyChanged(nameof(CanChooseAnotherFile));
+        OnPropertiesChanged(
+            nameof(HasPlan), nameof(HasSource), nameof(IsIdentical), nameof(CanUpdate), nameof(CanContinue),
+            nameof(CanChooseAnotherFile));
     }
 }

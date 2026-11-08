@@ -1,30 +1,9 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Serilog;
 using Serilog.Events;
-using Xxsm.Core.GameBanana;
 using Xxsm.Core.Hosting;
-using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Settings;
-using Xxsm.Core.Text;
-using Xxsm.Desktop.Services;
-using Xxsm.Desktop.ViewModels;
 using Xxsm.Desktop.ViewModels.FirstRun;
-using Xxsm.Desktop.ViewModels.Pages;
-using Xxsm.Packs.Characters;
-using Xxsm.Packs.GameBanana;
 using Xxsm.Packs.Hosting;
-using Xxsm.Packs.Installation;
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Registry;
-using Xxsm.Packs.Sorting;
-using Xxsm.Packs.Studio;
 
 namespace Xxsm.Desktop;
 
@@ -310,6 +289,7 @@ public static class DesktopHost
         services.AddSingleton(provider => new DownloadsViewModel(
             provider.GetRequiredService<Xxsm.Packs.Downloads.IDownloadManager>(),
             provider.GetRequiredService<ModInstallViewModel>(),
+            provider.GetRequiredService<ModUpdateViewModel>(),
             provider.GetRequiredService<INotificationService>(),
             provider.GetRequiredService<ViewModelWorkRunner>(),
             provider.GetRequiredService<IUrlLauncher>(),

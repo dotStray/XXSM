@@ -50,7 +50,7 @@
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Settings_Game_Heading}" />
               <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasGame}">
                 <panels:GameIconView DataContext="{Binding GameIcon}" Width="18" Height="18" />
-                <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center"
+                <TextBlock Classes="muted hint" VerticalAlignment="Center"
                            Text="{Binding GameDisplayName}" />
               </StackPanel>
             </StackPanel>
@@ -68,7 +68,7 @@
                                        VerticalAlignment="Center"
                                        IsVisible="{Binding HasModsDirectory}"
                                        Text="{Binding ModsDirectory, Converter={x:Static paths:PathConverters.Display}}" />
-                  <TextBlock Grid.Column="0" Classes="muted" FontSize="12"
+                  <TextBlock Grid.Column="0" Classes="muted hint"
                              VerticalAlignment="Center"
                              IsVisible="{Binding !HasModsDirectory}"
                              Text="{DynamicResource Text.Settings_ModsFolder_Unset}" />
@@ -77,7 +77,7 @@
                           Content="{DynamicResource Text.Settings_ModsFolder_Browse}"
                           AutomationProperties.Name="{DynamicResource Text.Settings_ModsFolder_Label}" />
                 </Grid>
-                <TextBlock Classes="muted" FontSize="12"
+                <TextBlock Classes="muted hint"
                            IsVisible="{Binding ModsDirectoryNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding ModsDirectoryNote}" />
               </StackPanel>
@@ -90,7 +90,7 @@
                 <RadioButton GroupName="skins"
                              Content="{DynamicResource Text.Settings_SkinDisplay_Separate}"
                              IsChecked="{Binding SkinDisplayMode, Converter={StaticResource EnumToBoolean}, ConverterParameter={x:Static settings:SkinDisplayMode.Separate}}" />
-                <TextBlock Classes="muted" FontSize="12"
+                <TextBlock Classes="muted hint"
                            Text="{DynamicResource Text.Settings_SkinDisplay_Help}" />
               </StackPanel>
 
@@ -103,15 +103,13 @@
           <StackPanel Spacing="10">
             <TextBlock Classes="subheading" Text="{DynamicResource Text.Settings_PackUpdates_Heading}" />
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <ToggleSwitch Classes="modSwitch" VerticalAlignment="Center"
+              <ToggleSwitch Classes="modSwitch"
                             IsChecked="{Binding AutoUpdatePacks}"
-                            OnContent="{x:Null}"
-                            OffContent="{x:Null}"
                             AutomationProperties.Name="{DynamicResource Text.Settings_PackUpdates_Auto}" />
               <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource XxsmTextBrush}"
                          Text="{DynamicResource Text.Settings_PackUpdates_Auto}" />
             </StackPanel>
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+            <TextBlock Classes="muted hint"
                        Text="{DynamicResource Text.Settings_PackUpdates_Help}" />
           </StackPanel>
         </Border>
@@ -123,15 +121,13 @@
 
             <StackPanel Spacing="6">
               <StackPanel Orientation="Horizontal" Spacing="10">
-                <ToggleSwitch Classes="modSwitch" VerticalAlignment="Center"
+                <ToggleSwitch Classes="modSwitch"
                               IsChecked="{Binding GameBananaEnabled}"
-                              OnContent="{x:Null}"
-                              OffContent="{x:Null}"
                               AutomationProperties.Name="{DynamicResource Text.Settings_GameBanana_Enabled}" />
                 <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource XxsmTextBrush}"
                            Text="{DynamicResource Text.Settings_GameBanana_Enabled}" />
               </StackPanel>
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Settings_GameBanana_Enabled_Help}" />
             </StackPanel>
 
@@ -167,7 +163,7 @@
                           Content="{DynamicResource Text.Settings_GameBanana_CheckUpdates}" />
 
                 <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                  <TextBlock Grid.Column="0" Classes="muted" FontSize="12" VerticalAlignment="Center"
+                  <TextBlock Grid.Column="0" Classes="muted hint" VerticalAlignment="Center"
                              Text="{DynamicResource Text.Settings_GameBanana_CheckInterval}" />
                   <NumericUpDown Grid.Column="1" Width="110" Minimum="1" Maximum="720" Increment="1"
                                  FormatString="0"
@@ -179,14 +175,14 @@
                           Content="{DynamicResource Text.Settings_GameBanana_CheckNow}" />
                 </Grid>
 
-                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                <TextBlock Classes="muted hint"
                            IsVisible="{Binding GameBananaCheckNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding GameBananaCheckNote}" />
               </StackPanel>
 
               <!-- How long a finished download is kept before its archive goes. -->
               <StackPanel Spacing="4">
-                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                <TextBlock Classes="muted hint"
                            Text="{DynamicResource Text.Settings_GameBanana_KeepDownloads}" />
                 <NumericUpDown Minimum="1" Maximum="365" Increment="1" FormatString="0"
                                HorizontalAlignment="Left" Width="200"
@@ -196,14 +192,14 @@
 
               <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                 <StackPanel Grid.Column="0" Spacing="4">
-                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                  <TextBlock Classes="muted hint"
                              Text="{DynamicResource Text.Settings_GameBanana_CacheHours}" />
                   <NumericUpDown Minimum="1" Maximum="168" Increment="1" FormatString="0"
                                  Value="{Binding GameBananaCacheHours}"
                                  AutomationProperties.Name="{DynamicResource Text.Settings_GameBanana_CacheHours}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="4">
-                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                  <TextBlock Classes="muted hint"
                              Text="{DynamicResource Text.Settings_GameBanana_Rate}" />
                   <NumericUpDown Minimum="1" Maximum="60" Increment="1" FormatString="0.##"
                                  Value="{Binding GameBananaSecondsBetweenRequests}"
@@ -215,7 +211,7 @@
                 <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Settings_GameBanana_Api}" />
                 <TextBox Classes="mono" FontSize="12" Text="{Binding GameBananaApiBaseUrl}"
                          AutomationProperties.Name="{DynamicResource Text.Settings_GameBanana_Api}" />
-                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                <TextBlock Classes="muted hint"
                            Text="{DynamicResource Text.Settings_GameBanana_Api_Help}" />
               </StackPanel>
 
@@ -228,15 +224,13 @@
           <StackPanel Spacing="10">
             <TextBlock Classes="subheading" Text="{DynamicResource Text.Settings_AppUpdates_Heading}" />
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <ToggleSwitch Classes="modSwitch" VerticalAlignment="Center"
+              <ToggleSwitch Classes="modSwitch"
                             IsChecked="{Binding CheckForAppUpdates}"
-                            OnContent="{x:Null}"
-                            OffContent="{x:Null}"
                             AutomationProperties.Name="{DynamicResource Text.Settings_AppUpdates_Check}" />
               <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource XxsmTextBrush}"
                          Text="{DynamicResource Text.Settings_AppUpdates_Check}" />
             </StackPanel>
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+            <TextBlock Classes="muted hint"
                        Text="{DynamicResource Text.Settings_AppUpdates_Help}" />
           </StackPanel>
         </Border>
@@ -247,16 +241,14 @@
             <TextBlock Classes="subheading" Text="{DynamicResource Text.Settings_Studio_Heading}" />
 
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <ToggleSwitch Classes="modSwitch" VerticalAlignment="Center"
+              <ToggleSwitch Classes="modSwitch"
                             IsChecked="{Binding ShowPackStudio}"
-                            OnContent="{x:Null}"
-                            OffContent="{x:Null}"
                             AutomationProperties.Name="{DynamicResource Text.Settings_Studio_Show}" />
               <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource XxsmTextBrush}"
                          Text="{DynamicResource Text.Settings_Studio_Show}" />
             </StackPanel>
 
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+            <TextBlock Classes="muted hint"
                        Text="{DynamicResource Text.Settings_Studio_Help}" />
           </StackPanel>
         </Border>
@@ -266,12 +258,12 @@
           <StackPanel Spacing="10">
             <StackPanel Spacing="2">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Settings_Registries_Heading}" />
-              <TextBlock Classes="muted" FontSize="12"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Settings_Registries_Help}" />
             </StackPanel>
 
             <StackPanel Spacing="4" IsVisible="{Binding UsesDefaultRegistry}">
-              <TextBlock Classes="muted" FontSize="12"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Settings_Registries_Default}" />
               <SelectableTextBlock Classes="mono" FontSize="11" Text="{Binding DefaultRegistry}" />
             </StackPanel>
@@ -328,14 +320,14 @@
           <StackPanel Spacing="12">
             <StackPanel Spacing="2">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Settings_Sort_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" Text="{DynamicResource Text.Settings_Sort_Help}" />
+              <TextBlock Classes="muted hint" Text="{DynamicResource Text.Settings_Sort_Help}" />
             </StackPanel>
 
             <Grid ColumnDefinitions="*,140" RowDefinitions="Auto,Auto,Auto,Auto" >
 
               <StackPanel Grid.Row="0" Grid.Column="0" Spacing="1" Margin="0,0,12,10">
                 <TextBlock Text="{DynamicResource Text.Settings_Sort_MinScore}" />
-                <TextBlock Classes="muted" FontSize="11"
+                <TextBlock Classes="muted caption"
                            Text="{DynamicResource Text.Settings_Sort_MinScore_Help}" />
               </StackPanel>
               <NumericUpDown Grid.Row="0" Grid.Column="1" Margin="0,0,0,10"
@@ -345,7 +337,7 @@
 
               <StackPanel Grid.Row="1" Grid.Column="0" Spacing="1" Margin="0,0,12,10">
                 <TextBlock Text="{DynamicResource Text.Settings_Sort_MarginRatio}" />
-                <TextBlock Classes="muted" FontSize="11"
+                <TextBlock Classes="muted caption"
                            Text="{DynamicResource Text.Settings_Sort_MarginRatio_Help}" />
               </StackPanel>
               <NumericUpDown Grid.Row="1" Grid.Column="1" Margin="0,0,0,10"
@@ -355,7 +347,7 @@
 
               <StackPanel Grid.Row="2" Grid.Column="0" Spacing="1" Margin="0,0,12,10">
                 <TextBlock Text="{DynamicResource Text.Settings_Sort_Ambiguity}" />
-                <TextBlock Classes="muted" FontSize="11"
+                <TextBlock Classes="muted caption"
                            Text="{DynamicResource Text.Settings_Sort_Ambiguity_Help}" />
               </StackPanel>
               <NumericUpDown Grid.Row="2" Grid.Column="1" Margin="0,0,0,10"
@@ -365,7 +357,7 @@
 
               <StackPanel Grid.Row="3" Grid.Column="0" Spacing="1" Margin="0,0,12,0">
                 <TextBlock Text="{DynamicResource Text.Settings_Sort_Ceiling}" />
-                <TextBlock Classes="muted" FontSize="11"
+                <TextBlock Classes="muted caption"
                            Text="{DynamicResource Text.Settings_Sort_Ceiling_Help}" />
               </StackPanel>
               <NumericUpDown Grid.Row="3" Grid.Column="1"
@@ -379,7 +371,7 @@
               <Button Command="{Binding ResetSortCommand}"
                       IsVisible="{Binding SortIsOverridden}"
                       Content="{DynamicResource Text.Settings_Sort_Reset}" />
-              <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center"
+              <TextBlock Classes="muted hint" VerticalAlignment="Center"
                          IsVisible="{Binding SortIsOverridden}"
                          Text="{DynamicResource Text.Settings_Sort_Overridden}" />
             </StackPanel>
@@ -391,14 +383,14 @@
           <StackPanel Spacing="12">
             <StackPanel Spacing="2">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Settings_Text_Heading}" />
-              <TextBlock Classes="muted" FontSize="12"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Settings_Text_Help}" />
             </StackPanel>
 
             <StackPanel Spacing="4">
               <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Settings_Text_File}" />
               <SelectableTextBlock Classes="mono" FontSize="11" Text="{Binding TextPath, Converter={x:Static paths:PathConverters.Display}}" />
-              <TextBlock Classes="muted" FontSize="12" Text="{Binding TextSummary}" />
+              <TextBlock Classes="muted hint" Text="{Binding TextSummary}" />
             </StackPanel>
 
             <TextBlock FontSize="12" TextWrapping="Wrap"
@@ -419,11 +411,11 @@
                       Content="{DynamicResource Text.Settings_Text_Open}" />
             </StackPanel>
 
-            <TextBlock Classes="muted" FontSize="12"
+            <TextBlock Classes="muted hint"
                        IsVisible="{Binding TextNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding TextNote}" />
 
-            <TextBlock Classes="muted" FontSize="11"
+            <TextBlock Classes="muted caption"
                        Text="{DynamicResource Text.Settings_Text_Reference}" />
           </StackPanel>
         </Border>
@@ -436,9 +428,9 @@
             <!-- Each place; Open, a link at the end of its path, shows it in the file manager. -->
             <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
 
-              <TextBlock Grid.Row="0" Grid.Column="0" Classes="muted" FontSize="12"
+              <TextBlock Grid.Row="0" Grid.Column="0" Classes="muted hint"
                          Text="{DynamicResource Text.Settings_Files_Settings}" />
-              <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="mono" FontSize="11" TextWrapping="Wrap">
+              <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="mono" FontSize="11">
                 <Run Text="{Binding SettingsPath, Converter={x:Static paths:PathConverters.Display}}" />
                 <InlineUIContainer BaselineAlignment="Center">
                   <Button Classes="textLink" Margin="10,0,0,0"
@@ -449,9 +441,9 @@
                 </InlineUIContainer>
               </SelectableTextBlock>
 
-              <TextBlock Grid.Row="1" Grid.Column="0" Classes="muted" FontSize="12" Margin="0,6,0,0"
+              <TextBlock Grid.Row="1" Grid.Column="0" Classes="muted hint" Margin="0,6,0,0"
                          Text="{DynamicResource Text.Settings_Files_Packs}" />
-              <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="mono" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0">
+              <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="mono" FontSize="11" Margin="0,6,0,0">
                 <Run Text="{Binding PacksDirectory, Converter={x:Static paths:PathConverters.Display}}" />
                 <InlineUIContainer BaselineAlignment="Center">
                   <Button Classes="textLink" Margin="10,0,0,0"
@@ -462,9 +454,9 @@
                 </InlineUIContainer>
               </SelectableTextBlock>
 
-              <TextBlock Grid.Row="2" Grid.Column="0" Classes="muted" FontSize="12" Margin="0,6,0,0"
+              <TextBlock Grid.Row="2" Grid.Column="0" Classes="muted hint" Margin="0,6,0,0"
                          Text="{DynamicResource Text.Settings_Files_Overlays}" />
-              <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="mono" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0">
+              <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="mono" FontSize="11" Margin="0,6,0,0">
                 <Run Text="{Binding OverlaysDirectory, Converter={x:Static paths:PathConverters.Display}}" />
                 <InlineUIContainer BaselineAlignment="Center">
                   <Button Classes="textLink" Margin="10,0,0,0"
@@ -475,9 +467,9 @@
                 </InlineUIContainer>
               </SelectableTextBlock>
 
-              <TextBlock Grid.Row="3" Grid.Column="0" Classes="muted" FontSize="12" Margin="0,6,0,0"
+              <TextBlock Grid.Row="3" Grid.Column="0" Classes="muted hint" Margin="0,6,0,0"
                          Text="{DynamicResource Text.Settings_Files_Logs}" />
-              <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="mono" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0">
+              <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="mono" FontSize="11" Margin="0,6,0,0">
                 <Run Text="{Binding LogsDirectory, Converter={x:Static paths:PathConverters.Display}}" />
                 <InlineUIContainer BaselineAlignment="Center">
                   <Button Classes="textLink" Margin="10,0,0,0"
@@ -488,9 +480,9 @@
                 </InlineUIContainer>
               </SelectableTextBlock>
 
-              <TextBlock Grid.Row="4" Grid.Column="0" Classes="muted" FontSize="12" Margin="0,6,0,0"
+              <TextBlock Grid.Row="4" Grid.Column="0" Classes="muted hint" Margin="0,6,0,0"
                          Text="{DynamicResource Text.Settings_Files_Cache}" />
-              <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="mono" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0">
+              <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="mono" FontSize="11" Margin="0,6,0,0">
                 <Run Text="{Binding CacheDirectory, Converter={x:Static paths:PathConverters.Display}}" />
                 <InlineUIContainer BaselineAlignment="Center">
                   <Button Classes="textLink" Margin="10,0,0,0"
@@ -510,7 +502,7 @@
           <StackPanel Spacing="10">
             <StackPanel Spacing="2">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Settings_Reset_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Settings_Reset_Help}" />
             </StackPanel>
 
@@ -538,7 +530,7 @@
               </StackPanel>
 
               <StackPanel Spacing="3">
-                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding ResetSummary}" />
+                <TextBlock Classes="muted hint" Text="{Binding ResetSummary}" />
                 <ItemsControl ItemsSource="{Binding ResetDirectories}" Margin="12,0,0,0">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
@@ -554,7 +546,7 @@
                            Text="{DynamicResource Text.Settings_Reset_Stays}" />
               </StackPanel>
 
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Settings_Reset_Undo}" />
 
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -568,7 +560,7 @@
           </StackPanel>
         </Border>
 
-        <TextBlock Classes="muted" FontSize="12" IsVisible="{Binding ShowSaved}"
+        <TextBlock Classes="muted hint" IsVisible="{Binding ShowSaved}"
                    Foreground="{DynamicResource XxsmOkBrush}"
                    Text="{DynamicResource Text.Settings_Saved}" />
 

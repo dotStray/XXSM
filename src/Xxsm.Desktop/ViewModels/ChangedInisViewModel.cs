@@ -1,12 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core;
-using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-using Xxsm.Desktop.Services;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>"INIs changed in XXSM": every mod whose INIs differ from their authors', and putting the authors' back.</summary>
@@ -17,11 +8,6 @@ public sealed partial class ChangedInisViewModel(
     ViewModelWorkRunner work,
     ITextCatalogue text) : ObservableObject
 {
-    private readonly GameContext _game = game;
-    private readonly IIniOriginalsService _originals = originals;
-    private readonly INotificationService _notifications = notifications;
-    private readonly ViewModelWorkRunner _work = work;
-    private readonly ITextCatalogue _text = text;
 
     /// <summary>Whether the panel is on screen.</summary>
     [ObservableProperty]
@@ -45,8 +31,8 @@ public sealed partial class ChangedInisViewModel(
 
     /// <summary>The card's line: how many mods have changed INIs, or that none has.</summary>
     public string CountText => Count == 0
-        ? _text[nameof(Strings.ChangedInis_None)]
-        : _text.ForCount(Count, nameof(Strings.ChangedInis_Count_One), nameof(Strings.ChangedInis_Count), _text.Mods(Count));
+        ? text[nameof(Strings.ChangedInis_None)]
+        : text.ForCount(Count, nameof(Strings.ChangedInis_Count_One), nameof(Strings.ChangedInis_Count), text.Mods(Count));
 
     /// <summary>Whether a mod is ticked and nothing is running.</summary>
     public bool CanRevert => !IsRunning && Rows.Any(row => row.IsChecked);
@@ -54,20 +40,20 @@ public sealed partial class ChangedInisViewModel(
     /// <summary>Counts the mods with changed INIs again, for the card.</summary>
     public async Task RefreshCountAsync(CancellationToken cancellationToken)
     {
-        if (_game.ModsDirectory is not { Length: > 0 } mods)
+        if (game.ModsDirectory is not { Length: > 0 } mods)
         {
             Count = 0;
             return;
         }
 
-        var found = await _originals.FindAsync(mods, cancellationToken).ConfigureAwait(true);
+        var found = await originals.FindAsync(mods, cancellationToken).ConfigureAwait(true);
         Count = found.Count;
     }
 
     /// <summary>Opens the panel on every mod with a changed INI, all ticked.</summary>
     public async Task OpenAsync()
     {
-        if (_game.ModsDirectory is not { Length: > 0 } mods)
+        if (game.ModsDirectory is not { Length: > 0 } mods)
         {
             return;
         }
@@ -76,14 +62,14 @@ public sealed partial class ChangedInisViewModel(
         Clear();
 
         IReadOnlyList<ChangedMod> found = [];
-        await _work.RunAsync(
-            _text[nameof(Strings.ChangedInis_Heading)],
-            async ct => found = await _originals.FindAsync(mods, ct).ConfigureAwait(true),
+        await work.RunAsync(
+            text[nameof(Strings.ChangedInis_Heading)],
+            async ct => found = await originals.FindAsync(mods, ct).ConfigureAwait(true),
             CancellationToken.None).ConfigureAwait(true);
 
         foreach (var changed in found)
         {
-            var row = new ChangedIniRowViewModel(changed, mods, _text);
+            var row = new ChangedIniRowViewModel(changed, mods, text);
             row.PropertyChanged += OnRowChanged;
             Rows.Add(row);
         }
@@ -120,13 +106,13 @@ public sealed partial class ChangedInisViewModel(
 
         try
         {
-            await _work.RunAsync(
-                _text[nameof(Strings.ChangedInis_Heading)],
+            await work.RunAsync(
+                text[nameof(Strings.ChangedInis_Heading)],
                 async ct =>
                 {
                     foreach (var row in ticked)
                     {
-                        var rewrite = await _originals.RevertAsync(row.ModFolder, IniRevertScope.Everything, ct).ConfigureAwait(true);
+                        var rewrite = await originals.RevertAsync(row.ModFolder, IniRevertScope.Everything, ct).ConfigureAwait(true);
 
                         if (!rewrite.IsEmpty)
                         {
@@ -153,52 +139,49 @@ public sealed partial class ChangedInisViewModel(
 
     private void Announce(List<IniRewrite> done)
     {
-        Notification? notice = null;
-        var undo = new AsyncRelayCommand(async () =>
-        {
-            var undone = await _work.RunAsync(
-                _text[nameof(Strings.ChangedInis_Heading)],
-                async ct =>
-                {
-                    var failed = new List<string>();
-
-                    foreach (var rewrite in done)
-                    {
-                        try
-                        {
-                            await _originals.UndoAsync(rewrite, ct).ConfigureAwait(true);
-                        }
-                        catch (ModOperationException ex)
-                        {
-                            failed.Add($"{PathDisplay.Show(rewrite.ModFolder)}: {ex.Message}");
-                        }
-                    }
-
-                    if (failed.Count > 0)
-                    {
-                        throw new ModOperationException(string.Join(Environment.NewLine, failed));
-                    }
-                },
-                CancellationToken.None).ConfigureAwait(true);
-
-            await RefreshCountAsync(CancellationToken.None).ConfigureAwait(true);
-
-            if (undone && notice is not null)
-            {
-                _notifications.Dismiss(notice);
-                _notifications.Add(
-                    NotificationSeverity.Information,
-                    _text[nameof(Strings.ChangedInis_Heading)],
-                    _text.Format(nameof(Strings.ChangedInis_Undone), _text.Mods(done.Count)));
-            }
-        });
-
-        notice = _notifications.Add(
+        notifications.AddWithUndo(
             NotificationSeverity.Information,
-            _text[nameof(Strings.ChangedInis_Heading)],
-            _text.Format(nameof(Strings.ChangedInis_Done), _text.Mods(done.Count)),
-            action: undo,
-            actionText: _text[nameof(Strings.Notifications_Undo)]);
+            text[nameof(Strings.ChangedInis_Heading)],
+            text.Format(nameof(Strings.ChangedInis_Done), text.Mods(done.Count)),
+            undo: async () =>
+            {
+                var undone = await work.RunAsync(
+                    text[nameof(Strings.ChangedInis_Heading)],
+                    async ct =>
+                    {
+                        var failed = new List<string>();
+
+                        foreach (var rewrite in done)
+                        {
+                            try
+                            {
+                                await originals.UndoAsync(rewrite, ct).ConfigureAwait(true);
+                            }
+                            catch (ModOperationException ex)
+                            {
+                                failed.Add($"{PathDisplay.Show(rewrite.ModFolder)}: {ex.Message}");
+                            }
+                        }
+
+                        if (failed.Count > 0)
+                        {
+                            throw new ModOperationException(string.Join(Environment.NewLine, failed));
+                        }
+                    },
+                    CancellationToken.None).ConfigureAwait(true);
+
+                await RefreshCountAsync(CancellationToken.None).ConfigureAwait(true);
+
+                return undone;
+            },
+            actionText: text[nameof(Strings.Notifications_Undo)],
+            afterDismiss: () =>
+            {
+                notifications.Add(
+                    NotificationSeverity.Information,
+                    text[nameof(Strings.ChangedInis_Heading)],
+                    text.Format(nameof(Strings.ChangedInis_Undone), text.Mods(done.Count)));
+            });
     }
 
     private void Clear()

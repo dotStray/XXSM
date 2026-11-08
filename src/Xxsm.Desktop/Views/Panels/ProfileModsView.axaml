@@ -33,9 +33,9 @@
                     Command="{Binding AddModsCommand}"
                     Content="{DynamicResource Text.ProfileMods_AddMods}" />
           </Grid>
-          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding CanEdit}"
+          <TextBlock Classes="muted hint" IsVisible="{Binding CanEdit}"
                      Text="{DynamicResource Text.ProfileMods_AddHint}" />
-          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding IsReadOnly}"
+          <TextBlock Classes="muted hint" IsVisible="{Binding IsReadOnly}"
                      Text="{DynamicResource Text.ProfileMods_ReadOnlyHint}" />
           <TextBox Text="{Binding SearchText}" IsVisible="{Binding !IsEmpty}"
                    PlaceholderText="{DynamicResource Text.ProfileMods_Search}"
@@ -48,9 +48,9 @@
         </StackPanel>
 
         <Panel>
-          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}"
+          <TextBlock Classes="muted" IsVisible="{Binding IsEmpty}"
                      Text="{DynamicResource Text.ProfileMods_Empty}" />
-          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasNoMatches}"
+          <TextBlock Classes="muted" IsVisible="{Binding HasNoMatches}"
                      Text="{DynamicResource Text.ProfileMods_NoMatches}" />
           <ScrollViewer>
             <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource ModTile}">

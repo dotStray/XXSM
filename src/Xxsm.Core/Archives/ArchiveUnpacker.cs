@@ -1,8 +1,6 @@
 using SharpCompress.Archives;
 using SharpCompress.Common;
 using SharpCompress.Readers;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
 
 namespace Xxsm.Core.Archives;
 
@@ -73,14 +71,14 @@ public static class ArchiveUnpacker
 
             try
             {
-                return new Opened(ReaderFactory.Open(stream, new ReaderOptions()), stream, null);
+                return new Opened(ReaderFactory.OpenReader(stream, new ReaderOptions()), stream, null);
             }
             catch (Exception exception) when (exception is InvalidOperationException or SharpCompressException)
             {
                 stream.Dispose();
                 stream = null;
 
-                var archive = ArchiveFactory.Open(archivePath, new ReaderOptions());
+                var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
 
                 try
                 {
@@ -145,7 +143,7 @@ public static class ArchiveUnpacker
                 continue;
             }
 
-            if (entry.LinkTarget is { Length: > 0 } || (reader.ArchiveType == ArchiveType.Zip && IsZipLink(entry)))
+            if (entry.LinkTarget is { Length: > 0 } || (reader.Type == ArchiveType.Zip && IsZipLink(entry)))
             {
                 diagnostics.Add(Skipped($"'{key}' is a link and was not made: an archive never makes links."));
                 continue;

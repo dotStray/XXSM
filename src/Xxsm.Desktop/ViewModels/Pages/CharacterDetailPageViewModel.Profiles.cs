@@ -1,8 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Profiles;
-using Xxsm.Desktop.Services;
-
 namespace Xxsm.Desktop.ViewModels.Pages;
 
 /// <summary>Adding mods to profiles and taking them out from a mod's menu, and which profiles a mod is in.</summary>
@@ -77,8 +72,7 @@ public sealed partial class CharacterDetailPageViewModel
             }
         }
 
-        OnPropertyChanged(nameof(HasProfilesToAddTo));
-        OnPropertyChanged(nameof(HasProfilesToRemoveFrom));
+        OnPropertiesChanged(nameof(HasProfilesToAddTo), nameof(HasProfilesToRemoveFrom));
     }
 
     /// <summary>Reads which mods each profile has; only the newest read is kept.</summary>
@@ -148,11 +142,7 @@ public sealed partial class CharacterDetailPageViewModel
         }
     }
 
-    private void RaiseProfilesChanged()
-    {
-        OnPropertyChanged(nameof(ShowsProfiles));
-        OnPropertyChanged(nameof(SelectedRowProfilesText));
-    }
+    private void RaiseProfilesChanged() => OnPropertiesChanged(nameof(ShowsProfiles), nameof(SelectedRowProfilesText));
 
     private Task<bool> AddToProfileAsync(ModProfile profile, IReadOnlyList<string> folders) => _runner.RunAsync(
         Text[nameof(Strings.CharacterDetail_AddToProfile)],
@@ -171,17 +161,7 @@ public sealed partial class CharacterDetailPageViewModel
                 return;
             }
 
-            Notification? notice = null;
-            var undo = new AsyncRelayCommand(async () =>
-            {
-                if (await UndoProfileEditAsync(() => _profiles.RemoveEntriesAsync(modsDirectory, profile.Id, result.Changed, CancellationToken.None))
-                        .ConfigureAwait(true) && notice is not null)
-                {
-                    _notifications.Dismiss(notice);
-                }
-            });
-
-            notice = _notifications.Add(
+            _notifications.AddWithUndo(
                 NotificationSeverity.Information,
                 profile.Name,
                 Text.ForCount(
@@ -190,7 +170,8 @@ public sealed partial class CharacterDetailPageViewModel
                     nameof(Strings.CharacterDetail_Profile_Added),
                     Text.Mods(result.Changed.Count),
                     profile.Name),
-                action: undo,
+                undo: () => UndoProfileEditAsync(() => _profiles.RemoveEntriesAsync(modsDirectory, profile.Id, result.Changed, CancellationToken.None))
+                            ,
                 actionText: Text[nameof(Strings.Notifications_Undo)]);
 
             if (result.RecordedByFolder.Count > 0)
@@ -217,21 +198,12 @@ public sealed partial class CharacterDetailPageViewModel
                 return;
             }
 
-            Notification? notice = null;
-            var undo = new AsyncRelayCommand(async () =>
-            {
-                if (await UndoProfileEditAsync(() => _profiles.AddEntriesAsync(modsDirectory, profile.Id, result.Changed, CancellationToken.None))
-                        .ConfigureAwait(true) && notice is not null)
-                {
-                    _notifications.Dismiss(notice);
-                }
-            });
-
-            notice = _notifications.Add(
+            _notifications.AddWithUndo(
                 NotificationSeverity.Information,
                 profile.Name,
                 Text.Format(nameof(Strings.CharacterDetail_Profile_Removed), Text.Mods(result.Changed.Count), profile.Name),
-                action: undo,
+                undo: () => UndoProfileEditAsync(() => _profiles.AddEntriesAsync(modsDirectory, profile.Id, result.Changed, CancellationToken.None))
+                            ,
                 actionText: Text[nameof(Strings.Notifications_Undo)]);
         },
         CancellationToken.None);

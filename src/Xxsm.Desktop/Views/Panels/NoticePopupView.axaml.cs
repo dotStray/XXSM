@@ -1,10 +1,5 @@
-using System.ComponentModel;
-using Avalonia;
 using Avalonia.Animation;
-using Avalonia.Controls;
 using Avalonia.Media.Transformation;
-using Avalonia.Threading;
-using Xxsm.Desktop.ViewModels;
 
 namespace Xxsm.Desktop.Views.Panels;
 

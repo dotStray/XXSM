@@ -1,11 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core;
-using Xxsm.Core.Mods;
-using Xxsm.Desktop.Services;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One of the folders that differ only by capitals, which could be the one renamed.</summary>
@@ -42,11 +34,6 @@ public sealed partial class FolderRenameViewModel(
     ITextCatalogue text,
     Func<CancellationToken, Task> rescan) : ObservableObject
 {
-    private readonly IModFileOperations _files = files;
-    private readonly INotificationService _notifications = notifications;
-    private readonly ViewModelWorkRunner _runner = runner;
-    private readonly ITextCatalogue _text = text;
-    private readonly Func<CancellationToken, Task> _rescan = rescan;
 
     /// <summary>Whether the window is on screen.</summary>
     [ObservableProperty]
@@ -122,25 +109,25 @@ public sealed partial class FolderRenameViewModel(
 
         var wanted = NewName.Trim();
 
-        return _runner.RunAsync(
-            _text[nameof(Strings.FolderRename_Heading)],
+        return runner.RunAsync(
+            text[nameof(Strings.FolderRename_Heading)],
             async ct =>
             {
                 IsRenaming = true;
 
                 try
                 {
-                    var result = await _files.RenameAsync(choice.Path, wanted, ct).ConfigureAwait(true);
+                    var result = await files.RenameAsync(choice.Path, wanted, ct).ConfigureAwait(true);
 
                     Close();
-                    await _rescan(ct).ConfigureAwait(true);
+                    await rescan(ct).ConfigureAwait(true);
 
                     if (result.Changed)
                     {
-                        _notifications.Add(
+                        notifications.Add(
                             NotificationSeverity.Information,
-                            _text[nameof(Strings.Findings_Renamed_Title)],
-                            _text.Format(nameof(Strings.Findings_Renamed), choice.Name, result.ToName));
+                            text[nameof(Strings.Findings_Renamed_Title)],
+                            text.Format(nameof(Strings.Findings_Renamed), choice.Name, result.ToName));
                     }
                 }
                 catch (ModOperationException exception)

@@ -51,10 +51,10 @@
               <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Mods_Folder_Label}" />
               <SelectableTextBlock Classes="mono" FontSize="12" Text="{Binding Folder, Converter={x:Static paths:PathConverters.Display}}" />
 
-              <TextBlock Classes="muted" FontSize="12" IsVisible="{Binding IsWatching}"
+              <TextBlock Classes="muted hint" IsVisible="{Binding IsWatching}"
                          Text="{DynamicResource Text.Mods_Watching}" />
 
-              <TextBlock Classes="muted" FontSize="12" Foreground="{DynamicResource XxsmWarnBrush}"
+              <TextBlock Classes="muted hint" Foreground="{DynamicResource XxsmWarnBrush}"
                          IsVisible="{Binding WatchProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                          Text="{Binding WatchProblem}" />
             </StackPanel>
@@ -67,7 +67,7 @@
               <StackPanel Spacing="2">
                 <TextBlock FontSize="26" Foreground="{DynamicResource XxsmTextBrush}"
                            Text="{Binding ModCount}" />
-                <TextBlock Classes="muted" FontSize="12" Text="{DynamicResource Text.Mods_Stat_Total}" />
+                <TextBlock Classes="muted hint" Text="{DynamicResource Text.Mods_Stat_Total}" />
               </StackPanel>
             </Border>
 
@@ -75,7 +75,7 @@
               <StackPanel Spacing="2">
                 <TextBlock FontSize="26" Foreground="{DynamicResource XxsmOkBrush}"
                            Text="{Binding EnabledModCount}" />
-                <TextBlock Classes="muted" FontSize="12" Text="{DynamicResource Text.Mods_Stat_Enabled}" />
+                <TextBlock Classes="muted hint" Text="{DynamicResource Text.Mods_Stat_Enabled}" />
               </StackPanel>
             </Border>
 
@@ -83,7 +83,7 @@
               <StackPanel Spacing="2">
                 <TextBlock FontSize="26" Foreground="{DynamicResource XxsmTextBrush}"
                            Text="{Binding VariantFolderCount}" />
-                <TextBlock Classes="muted" FontSize="12"
+                <TextBlock Classes="muted hint"
                            Text="{DynamicResource Text.Mods_Stat_Characters}" />
               </StackPanel>
             </Border>
@@ -92,7 +92,7 @@
               <StackPanel Spacing="2">
                 <TextBlock FontSize="26" Foreground="{DynamicResource XxsmWarnBrush}"
                            Text="{Binding UnfiledModCount}" />
-                <TextBlock Classes="muted" FontSize="12"
+                <TextBlock Classes="muted hint"
                            Text="{DynamicResource Text.Mods_Stat_Unfiled}" />
               </StackPanel>
             </Border>
@@ -120,11 +120,11 @@
 
               <StackPanel Spacing="10">
 
-                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                <TextBlock Classes="muted hint"
                            IsVisible="{Binding !HasLinkedMods}"
                            Text="{DynamicResource Text.Mods_Updates_NoneLinked}" />
 
-                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                <TextBlock Classes="muted hint"
                            IsVisible="{Binding ShowNothingWaiting}"
                            Text="{Binding UpdatesNoneText}" />
 
@@ -136,7 +136,7 @@
                           <TextBlock Foreground="{DynamicResource XxsmTextBrush}"
                                      TextTrimming="CharacterEllipsis"
                                      Text="{Binding DisplayName}" />
-                          <TextBlock Classes="muted" FontSize="12"
+                          <TextBlock Classes="muted hint"
                                      IsVisible="{Binding HasVersionChange}"
                                      Text="{Binding VersionChange}" />
                         </StackPanel>
@@ -174,7 +174,7 @@
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Classes="subheading" Text="{DynamicResource Text.Downloads_Heading}" />
-                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                  <TextBlock Classes="muted hint"
                              Text="{DynamicResource Text.Downloads_Body}" />
                 </StackPanel>
                 <Button Grid.Column="1" VerticalAlignment="Top"
@@ -209,7 +209,7 @@
             </Border.IsVisible>
             <StackPanel Spacing="10">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Mods_Import_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Import.AvailableText}" />
+              <TextBlock Classes="muted hint" Text="{Binding Import.AvailableText}" />
               <Button Classes="accent" HorizontalAlignment="Left"
                       Command="{Binding OpenImportCommand}"
                       Content="{DynamicResource Text.Mods_Import_Start}" />
@@ -220,7 +220,7 @@
           <Border Classes="card" IsVisible="{Binding HasInventory}">
             <StackPanel Spacing="10">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Mods_Sort_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Mods_Sort_Body}" />
               <Button Classes="accent" HorizontalAlignment="Left"
                       Command="{Binding SortAllCommand}"
@@ -232,7 +232,7 @@
           <Border Classes="card" IsVisible="{Binding HasInventory}">
             <StackPanel Spacing="10">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Mods_Randomise_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Mods_Randomise_Body}" />
               <Button HorizontalAlignment="Left"
                       Command="{Binding OpenRandomiserCommand}"
@@ -244,7 +244,7 @@
           <Border Classes="card" IsVisible="{Binding HasInventory}">
             <StackPanel Spacing="10">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Mods_AllOff_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Mods_AllOff_Body}" />
               <Button HorizontalAlignment="Left"
                       Command="{Binding OpenAllOffCommand}"
@@ -256,7 +256,7 @@
           <Border Classes="card" IsVisible="{Binding HasInventory}">
             <StackPanel Spacing="10">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.ChangedInis_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.ChangedInis_Card_Body}" />
               <TextBlock FontSize="12" TextWrapping="Wrap" Text="{Binding ChangedInis.CountText}" />
               <Button HorizontalAlignment="Left" IsEnabled="{Binding ChangedInis.HasAny}"
@@ -269,7 +269,7 @@
           <Border Classes="card" IsVisible="{Binding HasInventory}">
             <StackPanel Spacing="10">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Mods_Export_Heading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+              <TextBlock Classes="muted hint"
                          Text="{DynamicResource Text.Mods_Export_Body}" />
               <Button HorizontalAlignment="Left"
                       Command="{Binding OpenExportCommand}"

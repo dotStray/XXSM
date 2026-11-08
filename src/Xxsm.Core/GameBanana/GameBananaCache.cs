@@ -1,7 +1,3 @@
-using System.Globalization;
-using Serilog;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.GameBanana;
 
 /// <summary>The on-disk cache of GameBanana responses, keyed by what was asked for.</summary>

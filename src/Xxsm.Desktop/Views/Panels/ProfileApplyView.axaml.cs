@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>"Apply Evening?" — what a profile would switch, before anything is switched.</summary>

@@ -1,4 +1,3 @@
-using Xxsm.Core.Profiles;
 using Xxsm.Packs.Importing;
 
 namespace Xxsm.Cli.Output;
@@ -87,8 +86,8 @@ internal sealed record SwitchUndoReport(string RunId, int RestoredCount, int Ski
 /// <summary>One character in <c>xxsm mod randomise</c>.</summary>
 internal sealed record RandomiseRowReport(string Character, string Chosen, string ChosenName, IReadOnlyList<string> SwitchedOff);
 
-/// <summary>A mod the randomiser could not switch.</summary>
-internal sealed record RandomiseFailureReport(string Mod, string Error);
+/// <summary>A mod a sort run, randomise or import could not switch.</summary>
+public sealed record FailureReport(string Mod, string Error);
 
 /// <summary><c>xxsm mod randomise</c>.</summary>
 internal sealed record RandomiseReport(
@@ -97,7 +96,7 @@ internal sealed record RandomiseReport(
     IReadOnlyList<RandomiseRowReport> Rows,
     int EnabledCount,
     int DisabledCount,
-    IReadOnlyList<RandomiseFailureReport> Failures);
+    IReadOnlyList<FailureReport> Failures);
 
 /// <summary>One line of a key binding in <c>xxsm mod keys</c>.</summary>
 internal sealed record ModKeyFieldReport(string Kind, string Name, int Line, string Value);
@@ -155,8 +154,7 @@ internal sealed record ModImportRowReport(
     bool FollowTag,
     string? Problem);
 
-/// <summary>A mod <c>xxsm mod import</c> could not write.</summary>
-internal sealed record ModImportFailureReport(string Mod, string Error);
+// Replaced by the shared FailureReport above.
 
 /// <summary><c>xxsm mod import</c>.</summary>
 internal sealed record ModImportReport(
@@ -167,4 +165,4 @@ internal sealed record ModImportReport(
     IReadOnlyList<ModImportRowReport> Rows,
     IReadOnlyList<UnmatchedCharacterTag> UnmatchedTags,
     int WrittenCount,
-    IReadOnlyList<ModImportFailureReport> Failures);
+    IReadOnlyList<FailureReport> Failures);

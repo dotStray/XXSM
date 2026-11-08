@@ -1,6 +1,3 @@
-using Xxsm.Core.GameBanana;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Packs.GameBanana;
 
 /// <summary>One thing a look-up offers to fill in. The address is always written, so it is not one.</summary>

@@ -1,6 +1,3 @@
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>Why a mod is, or is not, going to move.</summary>

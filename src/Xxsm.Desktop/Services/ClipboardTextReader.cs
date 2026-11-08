@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using Avalonia.Input.Platform;
 
 namespace Xxsm.Desktop.Services;
@@ -14,12 +13,11 @@ public interface IClipboardTextReader
 /// <summary>The real reader, over the window's Avalonia clipboard.</summary>
 public sealed class AvaloniaClipboardTextReader(Func<TopLevel?> topLevel) : IClipboardTextReader
 {
-    private readonly Func<TopLevel?> _topLevel = topLevel;
 
     /// <inheritdoc />
     public async Task<string?> ReadAsync(CancellationToken cancellationToken = default)
     {
-        if (_topLevel()?.Clipboard is not { } clipboard)
+        if (topLevel()?.Clipboard is not { } clipboard)
         {
             return null;
         }

@@ -29,9 +29,9 @@
         <StackPanel Margin="10,8,10,10" Spacing="3" Height="52">
           <TextBlock FontSize="13" Foreground="{DynamicResource XxsmTextBrush}"
                      TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
-          <TextBlock Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"
+          <TextBlock Classes="muted caption" TextTrimming="CharacterEllipsis"
                      IsVisible="{Binding IsPresent}" Text="{Binding Detail}" />
-          <TextBlock Classes="muted" FontSize="11" IsVisible="{Binding HasAddedText}" Text="{Binding AddedText}" />
+          <TextBlock Classes="muted caption" IsVisible="{Binding HasAddedText}" Text="{Binding AddedText}" />
         </StackPanel>
       </StackPanel>
 

@@ -1,12 +1,3 @@
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Hashes;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Overlays;
-
 namespace Xxsm.Packs.Studio;
 
 /// <summary>What promoting one character's corrections would do to a draft.</summary>
@@ -102,9 +93,6 @@ public sealed class OverlayPromotion(
     IGameDataService gameData,
     ILogger logger) : IOverlayPromotion
 {
-    private readonly IStudioDraftStore _store = store;
-    private readonly IOverlayStore _overlays = overlays;
-    private readonly IGameDataService _gameData = gameData;
     private readonly ILogger _logger = logger.ForContext<OverlayPromotion>();
 
     /// <inheritdoc />
@@ -112,12 +100,12 @@ public sealed class OverlayPromotion(
     {
         ArgumentNullException.ThrowIfNull(draft);
 
-        var overlay = await _overlays.ReadAsync(draft.GameId, cancellationToken).ConfigureAwait(false);
-        var directory = _store.GetDraftDirectory(draft.GameId);
+        var overlay = await overlays.ReadAsync(draft.GameId, cancellationToken).ConfigureAwait(false);
+        var directory = store.GetDraftDirectory(draft.GameId);
         var pack = MergedVariantDifferences.UsablePack(draft, directory);
 
-        var plain = _gameData.Merge(draft.GameId, pack, new PackOverlay { GameId = draft.GameId });
-        var corrected = _gameData.Merge(draft.GameId, pack, overlay);
+        var plain = gameData.Merge(draft.GameId, pack, new PackOverlay { GameId = draft.GameId });
+        var corrected = gameData.Merge(draft.GameId, pack, overlay);
         var drafted = CharacterImports.VariantsById(draft);
 
         var rows = new List<OverlayPromotionRow>();
@@ -196,7 +184,7 @@ public sealed class OverlayPromotion(
         return new OverlayPromotionPlan
         {
             GameId = draft.GameId,
-            OverlayPath = _overlays.GetOverlayPath(draft.GameId),
+            OverlayPath = overlays.GetOverlayPath(draft.GameId),
             Rows = rows,
             IgnoredHashes = ignored,
             UnchangedCount = unchanged,
@@ -242,7 +230,7 @@ public sealed class OverlayPromotion(
             {
                 try
                 {
-                    var image = await _store.StoreImageAsync(draft.GameId, row.InternalName, row.ImageFile, cancellationToken)
+                    var image = await store.StoreImageAsync(draft.GameId, row.InternalName, row.ImageFile, cancellationToken)
                         .ConfigureAwait(false);
                     variant = variant with { Image = image };
                 }

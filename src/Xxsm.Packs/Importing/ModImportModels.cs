@@ -1,5 +1,3 @@
-using Xxsm.Packs.Merge;
-
 namespace Xxsm.Packs.Importing;
 
 /// <summary>Which mod manager wrote the details being brought in.</summary>

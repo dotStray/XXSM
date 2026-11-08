@@ -60,7 +60,7 @@
         <!-- Undo and Redo beside whether it is saved: both are about the edits so far. -->
         <StackPanel Orientation="Horizontal" Spacing="2"
                     IsVisible="{Binding !Session.HasFailed, FallbackValue=False}">
-          <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
+          <TextBlock Classes="muted hint" VerticalAlignment="Center" Margin="0,0,8,0"
                      Text="{Binding Session.StatusText, FallbackValue=''}" />
           <Button Classes="iconButton small"
                   Command="{Binding UndoCommand}"
@@ -95,7 +95,7 @@
                 <MenuItem.Header>
                   <StackPanel Spacing="1" MaxWidth="340">
                     <TextBlock Text="{DynamicResource Text.Studio_Import_Menu_Assets}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{DynamicResource Text.Studio_Import_Menu_Assets_About}" />
                   </StackPanel>
                 </MenuItem.Header>
@@ -105,7 +105,7 @@
                 <MenuItem.Header>
                   <StackPanel Spacing="1" MaxWidth="340">
                     <TextBlock Text="{DynamicResource Text.Studio_Import_Menu_Mods}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{DynamicResource Text.Studio_Import_Menu_Mods_About}" />
                   </StackPanel>
                 </MenuItem.Header>
@@ -115,7 +115,7 @@
                 <MenuItem.Header>
                   <StackPanel Spacing="1" MaxWidth="340">
                     <TextBlock Text="{DynamicResource Text.Studio_Import_Menu_Pictures}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{DynamicResource Text.Studio_Import_Menu_Pictures_About}" />
                   </StackPanel>
                 </MenuItem.Header>
@@ -125,7 +125,7 @@
                 <MenuItem.Header>
                   <StackPanel Spacing="1" MaxWidth="340">
                     <TextBlock Text="{DynamicResource Text.Studio_Import_Menu_Sheet}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{DynamicResource Text.Studio_Import_Menu_Sheet_About}" />
                   </StackPanel>
                 </MenuItem.Header>
@@ -136,7 +136,7 @@
                 <MenuItem.Header>
                   <StackPanel Spacing="1" MaxWidth="340">
                     <TextBlock Text="{DynamicResource Text.Studio_Import_Menu_Corrections}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{DynamicResource Text.Studio_Import_Menu_Corrections_About}" />
                   </StackPanel>
                 </MenuItem.Header>
@@ -167,7 +167,7 @@
           <Border Classes="card notice" IsVisible="{Binding IsListEmpty}">
             <StackPanel Spacing="8">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.Studio_Empty_Heading}" />
-              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{DynamicResource Text.Studio_Empty_Body}" />
+              <TextBlock Classes="muted" Text="{DynamicResource Text.Studio_Empty_Body}" />
             </StackPanel>
           </Border>
 
@@ -186,13 +186,13 @@
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource XxsmTextBrush}" />
                       </StackPanel>
-                      <TextBlock Classes="muted" FontSize="12" IsVisible="{Binding CanOpen}"
+                      <TextBlock Classes="muted hint" IsVisible="{Binding CanOpen}"
                                  Text="{Binding SummaryText}" />
                       <StackPanel Spacing="2" IsVisible="{Binding !CanOpen}">
                         <TextBlock FontSize="12" TextWrapping="Wrap"
                                    Foreground="{DynamicResource XxsmErrorBrush}"
                                    Text="{DynamicResource Text.Studio_Draft_Unreadable}" />
-                        <SelectableTextBlock Classes="mono" FontSize="11" TextWrapping="Wrap"
+                        <SelectableTextBlock Classes="mono" FontSize="11"
                                              Text="{Binding Error}" />
                       </StackPanel>
                     </StackPanel>
@@ -597,7 +597,7 @@
               </Grid>
               <TextBlock FontSize="12" TextWrapping="Wrap" Text="{Binding ProblemsSummary}"
                          Foreground="{DynamicResource XxsmTextBrush}" />
-              <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding HasProblems}"
+              <TextBlock Classes="muted caption" IsVisible="{Binding HasProblems}"
                          Text="{DynamicResource Text.Studio_Problems_Blocking}" />
 
               <!-- One chip per kind of problem the draft has; none picked shows every kind. -->
@@ -616,7 +616,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsProblemFilterOn}">
-                <TextBlock Classes="muted" FontSize="11" VerticalAlignment="Center" Text="{Binding ProblemFilterText}" />
+                <TextBlock Classes="muted caption" VerticalAlignment="Center" Text="{Binding ProblemFilterText}" />
                 <Button Grid.Column="1" Command="{Binding ClearProblemFilterCommand}"
                         Content="{DynamicResource Text.Studio_Problems_ShowAll}" />
               </Grid>
@@ -727,7 +727,7 @@
           <!-- Attributes -->
           <StackPanel Spacing="8">
             <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Studio_Settings_Attributes}" />
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+            <TextBlock Classes="muted hint"
                        Text="{DynamicResource Text.Studio_Settings_Attributes_Help}" />
             <ItemsControl x:Name="AttributeList" ItemsSource="{Binding Attributes}"
                           PointerMoved="OnAttributeListPointerMoved"
@@ -793,7 +793,7 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
         <TextBlock Classes="subheading" TextWrapping="Wrap" Text="{Binding SharingTitle}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding SharingIntro}" />
+        <TextBlock Classes="muted hint" Text="{Binding SharingIntro}" />
       </StackPanel>
 
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,12,0,0">
@@ -814,7 +814,7 @@
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,0,14,6">
                   <TextBlock Grid.Column="0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                              Foreground="{DynamicResource XxsmTextBrush}" Text="{Binding DisplayName}" />
-                  <TextBlock Grid.Column="1" Classes="muted" FontSize="12" VerticalAlignment="Center"
+                  <TextBlock Grid.Column="1" Classes="muted hint" VerticalAlignment="Center"
                              Text="{Binding CarriesText}" />
                   <Button Grid.Column="2"
                           Command="{Binding #Page.((pages:StudioPageViewModel)DataContext).OpenSharedHashesOfCommand}"
@@ -838,7 +838,7 @@
               <DataTemplate x:DataType="vm:StudioSharedHashRowViewModel">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,14,4">
                   <SelectableTextBlock Grid.Column="0" Classes="mono" Text="{Binding Hash}" />
-                  <TextBlock Grid.Column="1" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                  <TextBlock Grid.Column="1" Classes="muted hint"
                              Text="{Binding CarriersText}" />
                 </Grid>
               </DataTemplate>
@@ -858,7 +858,7 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
         <TextBlock Classes="subheading" TextWrapping="Wrap" Text="{Binding IgnoreCostTitle}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Studio_IgnoreCost_Intro}" />
+        <TextBlock Classes="muted hint" Text="{DynamicResource Text.Studio_IgnoreCost_Intro}" />
       </StackPanel>
 
       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8"
@@ -892,7 +892,7 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
         <TextBlock Classes="subheading" TextWrapping="Wrap" Text="{Binding DefaultChoiceTitle}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Studio_Default_Intro}" />
+        <TextBlock Classes="muted hint" Text="{DynamicResource Text.Studio_Default_Intro}" />
       </StackPanel>
       <Button DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,12,0,0"
               Command="{Binding CloseDefaultChoiceCommand}"
@@ -968,7 +968,7 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
         <TextBlock Classes="subheading" Text="{Binding Heading}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Intro}" />
+        <TextBlock Classes="muted hint" Text="{Binding Intro}" />
 
         <StackPanel Spacing="6" IsVisible="{Binding NeedsSource}">
           <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Studio_Import_Source}" />
@@ -1003,7 +1003,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:StudioSheetColumnViewModel">
                 <StackPanel Spacing="2" Margin="0,0,12,6">
-                  <TextBlock Classes="muted" FontSize="11" Text="{Binding Header}" />
+                  <TextBlock Classes="muted caption" Text="{Binding Header}" />
                   <ComboBox MinWidth="150" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}"
                             AutomationProperties.Name="{Binding Header}">
                     <ComboBox.ItemTemplate>
@@ -1033,7 +1033,7 @@
         <ItemsControl IsVisible="{Binding HasMessages}" ItemsSource="{Binding Messages}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="x:String">
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding}" />
+              <TextBlock Classes="muted hint" Text="{Binding}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -1056,9 +1056,9 @@
               <StackPanel Grid.Column="1" Spacing="1" Margin="4,4,12,0">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource XxsmTextBrush}" Text="{Binding Name}" />
-                  <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Text="{Binding Detail}" />
+                  <TextBlock Classes="muted hint" VerticalAlignment="Center" Text="{Binding Detail}" />
                 </StackPanel>
-                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding HasNotes}" Text="{Binding Notes}" />
+                <TextBlock Classes="muted caption" IsVisible="{Binding HasNotes}" Text="{Binding Notes}" />
               </StackPanel>
               <CheckBox Grid.Column="2" VerticalAlignment="Top" IsVisible="{Binding HasLink}"
                         IsChecked="{Binding KeepLink}" Content="{Binding LinkText}" />
@@ -1081,7 +1081,7 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
         <TextBlock Classes="subheading" Text="{DynamicResource Text.Studio_Try}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Studio_Try_Intro}" />
+        <TextBlock Classes="muted hint" Text="{DynamicResource Text.Studio_Try_Intro}" />
         <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Studio_Try_Folder}" />
         <Grid ColumnDefinitions="*,Auto,Auto">
           <TextBlock Grid.Column="0" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -1118,7 +1118,7 @@
                   <TextBlock Classes="muted" FontSize="13" Text="→" />
                   <TextBlock FontSize="13" Foreground="{DynamicResource XxsmAccentBrush}" Text="{Binding Destination}" />
                 </StackPanel>
-                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Reason}" />
+                <TextBlock Classes="muted hint" Text="{Binding Reason}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -1136,7 +1136,7 @@
     <ScrollViewer MaxHeight="700">
       <StackPanel Spacing="8">
         <TextBlock Classes="subheading" Text="{DynamicResource Text.Studio_Export_Heading}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Studio_Export_Intro}" />
+        <TextBlock Classes="muted hint" Text="{DynamicResource Text.Studio_Export_Intro}" />
         <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource XxsmErrorBrush}"
                    IsVisible="{Binding !CanExport}" Text="{DynamicResource Text.Studio_Export_Blocked}" />
 
@@ -1154,7 +1154,7 @@
 
         <TextBlock Classes="sectionLabel" Margin="0,6,0,0" Text="{DynamicResource Text.Studio_Export_Version}" />
         <TextBox Text="{Binding ExportVersion}" AutomationProperties.Name="{DynamicResource Text.Studio_Export_Version}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Studio_Export_Version_Hint}" />
+        <TextBlock Classes="muted hint" Text="{DynamicResource Text.Studio_Export_Version_Hint}" />
         <CheckBox IsChecked="{Binding ExportOverwrite}" Content="{DynamicResource Text.Studio_Export_Overwrite}" />
 
         <TextBlock Classes="sectionLabel" Margin="0,6,0,0" Text="{DynamicResource Text.Studio_Export_Registry}" />
@@ -1189,19 +1189,19 @@
           <StackPanel Spacing="4">
             <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource XxsmTextBrush}"
                        Text="{Binding ExportOutcome.Summary, FallbackValue=''}" />
-            <SelectableTextBlock Classes="mono" FontSize="11" TextWrapping="Wrap"
+            <SelectableTextBlock Classes="mono" FontSize="11"
                                  Text="{Binding ExportOutcome.PackFile, FallbackValue=''}" />
             <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Studio_Export_Sha}" />
-            <SelectableTextBlock Classes="mono" FontSize="11" TextWrapping="Wrap"
+            <SelectableTextBlock Classes="mono" FontSize="11"
                                  Text="{Binding ExportOutcome.Sha256, FallbackValue=''}" />
             <StackPanel Spacing="2" IsVisible="{Binding ExportOutcome.HasIndex, FallbackValue=False}">
               <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Studio_Export_Index}" />
-              <SelectableTextBlock Classes="mono" FontSize="11" TextWrapping="Wrap"
+              <SelectableTextBlock Classes="mono" FontSize="11"
                                    Text="{Binding ExportOutcome.IndexPath, FallbackValue='', Converter={x:Static paths:PathConverters.Display}}" />
             </StackPanel>
             <StackPanel Spacing="2" IsVisible="{Binding ExportOutcome.HasContribution, FallbackValue=False}">
               <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Studio_Export_ContributionDone}" />
-              <SelectableTextBlock Classes="mono" FontSize="11" TextWrapping="Wrap"
+              <SelectableTextBlock Classes="mono" FontSize="11"
                                    Text="{Binding ExportOutcome.ContributionDirectory, FallbackValue='', Converter={x:Static paths:PathConverters.Display}}" />
             </StackPanel>
             <Button HorizontalAlignment="Left" Margin="0,4,0,0"
@@ -1232,14 +1232,14 @@
     <StackPanel Spacing="14">
       <StackPanel Spacing="2">
         <TextBlock Classes="subheading" Text="{DynamicResource Text.Studio_Wizard_Heading}" />
-        <TextBlock Classes="muted" FontSize="12" Text="{Binding WizardStepText}" />
+        <TextBlock Classes="muted hint" Text="{Binding WizardStepText}" />
       </StackPanel>
 
       <StackPanel Spacing="6" IsVisible="{Binding IsWizardStep1}">
         <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Studio_Wizard_Name}" />
         <TextBox Text="{Binding NewGameName}"
                  AutomationProperties.Name="{DynamicResource Text.Studio_Wizard_Name}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Studio_Wizard_Name_Hint}" />
+        <TextBlock Classes="muted hint" Text="{DynamicResource Text.Studio_Wizard_Name_Hint}" />
       </StackPanel>
 
       <StackPanel Spacing="6" IsVisible="{Binding IsWizardStep2}">
@@ -1249,7 +1249,7 @@
         <TextBlock Classes="sectionLabel" Margin="0,8,0,0" Text="{DynamicResource Text.Studio_Wizard_Importer}" />
         <TextBox Text="{Binding NewGameImporter}"
                  AutomationProperties.Name="{DynamicResource Text.Studio_Wizard_Importer}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Studio_Wizard_Importer_Hint}" />
+        <TextBlock Classes="muted hint" Text="{DynamicResource Text.Studio_Wizard_Importer_Hint}" />
       </StackPanel>
 
       <StackPanel Spacing="6" IsVisible="{Binding IsWizardStep3}">
@@ -1276,7 +1276,7 @@
                   Content="{DynamicResource Text.Studio_Wizard_Browse}"
                   AutomationProperties.Name="{DynamicResource Text.Studio_Wizard_Mods}" />
         </Grid>
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource Text.Studio_Wizard_Mods_Hint}" />
+        <TextBlock Classes="muted hint" Text="{DynamicResource Text.Studio_Wizard_Mods_Hint}" />
       </StackPanel>
 
       <Grid ColumnDefinitions="Auto,*,Auto,Auto">

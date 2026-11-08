@@ -1,10 +1,3 @@
-using System.Globalization;
-using Avalonia.Media.Imaging;
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One tile in the character grid: a whole family in grouped mode, one variant in separate mode.</summary>

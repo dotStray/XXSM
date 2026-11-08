@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Xxsm.Packs.Updates;
 
 namespace Xxsm.Packs.Serialization;

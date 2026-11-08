@@ -3814,6 +3814,14 @@
     <value>Update</value>
     <comment>The button that replaces the mod with the new version.</comment>
   </data>
+  <data name="ModUpdate_Review" xml:space="preserve">
+    <value>Review update</value>
+    <comment>Restores the existing update comparison from its download row or notification.</comment>
+  </data>
+  <data name="ModUpdate_Ready_Notice" xml:space="preserve">
+    <value>{0} is ready to review. Nothing has been replaced.</value>
+    <comment>Notice when a hidden mod update finishes preparing. {0} is the mod's name.</comment>
+  </data>
   <data name="ModUpdate_Cancel" xml:space="preserve">
     <value>Cancel</value>
     <comment>Closes the update panel without changing anything.</comment>

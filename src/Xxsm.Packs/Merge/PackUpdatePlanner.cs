@@ -1,8 +1,3 @@
-using System.Globalization;
-using Serilog;
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Merge;
 
 /// <summary>Works out what installing a newer pack would change, and keeps locked values as they were.</summary>

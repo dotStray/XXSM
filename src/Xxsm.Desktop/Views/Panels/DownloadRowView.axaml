@@ -15,11 +15,11 @@
           <TextBlock TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource XxsmTextBrush}"
                      Text="{Binding DisplayName}" />
-          <TextBlock Classes="muted" FontSize="12"
+          <TextBlock Classes="muted hint"
                      IsVisible="{Binding HasSubtitle}"
                      Text="{Binding Subtitle}" />
         </StackPanel>
-        <TextBlock Grid.Column="1" Classes="muted" FontSize="12"
+        <TextBlock Grid.Column="1" Classes="muted hint"
                    VerticalAlignment="Center" Text="{Binding StateText}" />
       </Grid>
 
@@ -30,18 +30,18 @@
                      IsIndeterminate="{Binding IsIndeterminate}"
                      AutomationProperties.Name="{Binding DisplayName}" />
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <TextBlock Classes="muted" FontSize="12" Text="{Binding ProgressText}" />
-          <TextBlock Classes="muted" FontSize="12"
+          <TextBlock Classes="muted hint" Text="{Binding ProgressText}" />
+          <TextBlock Classes="muted hint"
                      IsVisible="{Binding HasRate}" Text="{Binding RateText}" />
-          <TextBlock Classes="muted" FontSize="12"
+          <TextBlock Classes="muted hint"
                      IsVisible="{Binding HasRemaining}" Text="{Binding RemainingText}" />
         </StackPanel>
       </StackPanel>
 
-      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+      <TextBlock Classes="muted hint"
                  IsVisible="{Binding HasError}" Text="{Binding Error}" />
 
-      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+      <TextBlock Classes="muted hint"
                  IsVisible="{Binding IsForAnotherGame}"
                  Text="{DynamicResource Text.Downloads_OtherGame}" />
 
@@ -64,7 +64,7 @@
         <Button Classes="accent" IsVisible="{Binding CanInstall}"
                 Command="{Binding $parent[ItemsControl].((vm:DownloadsViewModel)DataContext).InstallCommand}"
                 CommandParameter="{Binding}"
-                Content="{DynamicResource Text.Downloads_Install}" />
+                Content="{Binding InstallText}" />
         <Button IsVisible="{Binding CanRetry}"
                 Command="{Binding $parent[ItemsControl].((vm:DownloadsViewModel)DataContext).RetryCommand}"
                 CommandParameter="{Binding}"

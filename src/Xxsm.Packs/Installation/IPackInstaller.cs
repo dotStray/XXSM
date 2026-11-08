@@ -1,5 +1,3 @@
-using Xxsm.Packs.Loading;
-
 namespace Xxsm.Packs.Installation;
 
 /// <summary>Installs a Game Pack from a local folder or archive into the application's pack directory.</summary>

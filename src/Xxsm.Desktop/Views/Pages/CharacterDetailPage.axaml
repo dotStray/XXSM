@@ -90,7 +90,7 @@
                 <MenuItem.Header>
                   <StackPanel Spacing="1" MaxWidth="340">
                     <TextBlock Text="{DynamicResource Text.ModInstall_AddFromGameBanana}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{DynamicResource Text.ModInstall_AddFromGameBanana_Hint}" />
                   </StackPanel>
                 </MenuItem.Header>
@@ -261,7 +261,7 @@
                 IsVisible="{Binding IsSelectionBarVisible}">
           <!-- The buttons scroll sideways under an arrow when the list is too narrow for them. -->
           <Grid ColumnDefinitions="Auto,*">
-            <TextBlock Grid.Column="0" VerticalAlignment="Center" Classes="muted" FontSize="12"
+            <TextBlock Grid.Column="0" VerticalAlignment="Center" Classes="muted hint"
                        Text="{Binding SelectionCountText}" />
             <controls:ScrollingLine Grid.Column="1" Classes="onCard" Margin="6,0,0,0">
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -328,8 +328,6 @@
                 <DataTemplate x:DataType="vm:ModRowViewModel">
                   <ToggleSwitch Classes="modSwitch"
                                 IsChecked="{Binding IsEnabled, Mode=OneWay}"
-                                OnContent="{x:Null}"
-                                OffContent="{x:Null}"
                                 Command="{Binding $parent[DataGrid].((pages:CharacterDetailPageViewModel)DataContext).ToggleOneCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="{Binding StatusText}"
@@ -344,11 +342,11 @@
                 <DataTemplate x:DataType="vm:ModRowViewModel">
                   <StackPanel VerticalAlignment="Center" Spacing="1">
                     <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="muted" FontSize="11"
+                    <TextBlock Classes="muted caption"
                                IsVisible="{Binding HasSkinName}"
                                Text="{Binding SkinName}" TextTrimming="CharacterEllipsis" />
                     <!-- Why a sort never offers to move it; the menu below is the way back. -->
-                    <TextBlock Classes="muted" FontSize="11"
+                    <TextBlock Classes="muted caption"
                                IsVisible="{Binding IsFiledByYou}"
                                Text="{DynamicResource Text.CharacterDetail_FiledByYou}"
                                TextTrimming="CharacterEllipsis" />
@@ -468,8 +466,8 @@
                            <TextBlock Grid.Column="0" Classes="mono" FontSize="12" TextTrimming="CharacterEllipsis"
                                       Text="{Binding Name}" />
                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                             <TextBlock Classes="mono muted" FontSize="12" Text="{Binding From}" />
-                             <TextBlock Classes="muted" FontSize="12" Text="→" />
+                             <TextBlock Classes="mono muted hint" Text="{Binding From}" />
+                             <TextBlock Classes="muted hint" Text="→" />
                              <TextBlock Classes="mono" FontSize="12" Text="{Binding To}" />
                            </StackPanel>
                          </Grid>
@@ -477,7 +475,7 @@
                      </ItemsControl.ItemTemplate>
                    </ItemsControl>
                  </ScrollViewer>
-                 <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                 <TextBlock Classes="muted caption"
                             IsVisible="{Binding PendingIniNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                             Text="{Binding PendingIniNote}" />
                </StackPanel>
@@ -493,7 +491,7 @@
                  <Button Grid.Column="1" Classes="splitArrow"
                          ToolTip.Tip="{DynamicResource Text.CharacterDetail_SaveMore}"
                          AutomationProperties.Name="{DynamicResource Text.CharacterDetail_SaveMore}">
-                   <Path Classes="menuIcon" Width="10" Height="5" MaxWidth="10" VerticalAlignment="Center" Data="{StaticResource Icon.chevronDown}" />
+                   <Path Classes="menuIcon" Width="10" Height="5" MaxWidth="10" Data="{StaticResource Icon.chevronDown}" />
                    <Button.Flyout>
                      <MenuFlyout Placement="TopEdgeAlignedLeft">
                        <MenuItem Header="{DynamicResource Text.SavedSettings_UseInGame}"
@@ -511,7 +509,7 @@
                  <Button Grid.Column="1" Classes="splitArrow"
                          ToolTip.Tip="{DynamicResource Text.CharacterDetail_RevertMore}"
                          AutomationProperties.Name="{DynamicResource Text.CharacterDetail_RevertMore}">
-                   <Path Classes="menuIcon" Width="10" Height="5" MaxWidth="10" VerticalAlignment="Center" Data="{StaticResource Icon.chevronDown}" />
+                   <Path Classes="menuIcon" Width="10" Height="5" MaxWidth="10" Data="{StaticResource Icon.chevronDown}" />
                    <Button.Flyout>
                      <MenuFlyout Placement="TopEdgeAlignedRight">
                        <MenuItem Header="{DynamicResource Text.SavedSettings_Restore}"
@@ -550,9 +548,9 @@
                 </ContextMenu>
               </Border.ContextMenu>
               <Panel>
-                <TextBlock Classes="muted" FontSize="12" Margin="16,0"
+                <TextBlock Classes="muted hint" Margin="16,0"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                           TextWrapping="Wrap" TextAlignment="Center"
+                           TextAlignment="Center"
                            IsVisible="{Binding !HasPreviewImage}"
                            Text="{DynamicResource Text.CharacterDetail_Detail_NoPreview}" />
                 <Image Source="{Binding PreviewImage}"
@@ -578,7 +576,7 @@
               <TextBox Text="{Binding EditFolderName}"
                        AutomationProperties.Name="{DynamicResource Text.CharacterDetail_Edit_FolderName}" />
               <!-- The folder name without the DISABLED_ prefix, which is XXSM's bookkeeping. -->
-              <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+              <TextBlock Classes="muted caption"
                          IsVisible="{Binding FolderNameNotice, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
                          Text="{Binding FolderNameNotice}" />
             </StackPanel>
@@ -604,7 +602,7 @@
                 </Button>
               </Grid>
               <!-- Whether the mod is linked to its page, and so checked for updates. Hidden with GameBanana off. -->
-              <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+              <TextBlock Classes="muted caption"
                          IsVisible="{Binding ShowsUpdates}"
                          Text="{Binding GameBananaLinkText}" />
             </StackPanel>
@@ -620,7 +618,7 @@
               <StackPanel Spacing="6">
                 <TextBlock FontSize="12" TextWrapping="Wrap"
                            Text="{DynamicResource Text.CharacterDetail_Detail_Update}" />
-                <TextBlock Classes="muted" FontSize="12"
+                <TextBlock Classes="muted hint"
                            IsVisible="{Binding SelectedRow.HasUpdateVersions}"
                            Text="{Binding SelectedRow.UpdateVersions}" />
                 <!-- One row at any pane width: the page's 120-pixel button minimum is lifted here; Skip is as wide as its word. -->
@@ -681,7 +679,7 @@
             <StackPanel Spacing="6" IsVisible="{Binding KeySwaps.HasBindings}">
               <StackPanel Spacing="2">
                 <TextBlock Classes="sectionLabel" Text="{DynamicResource Text.Keys_Heading}" />
-                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{DynamicResource Text.Keys_Body}" />
+                <TextBlock Classes="muted caption" Text="{DynamicResource Text.Keys_Body}" />
               </StackPanel>
               <!-- The first two, and the rest a click away. -->
               <ItemsControl ItemsSource="{Binding KeySwaps.ShownSections}">
@@ -691,13 +689,13 @@
                       <StackPanel Spacing="1">
                         <TextBlock FontSize="12" Foreground="{DynamicResource XxsmTextBrush}"
                                    TextTrimming="CharacterEllipsis" Text="{Binding Title}" />
-                        <TextBlock Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding Subtitle}" />
+                        <TextBlock Classes="muted caption" TextTrimming="CharacterEllipsis" Text="{Binding Subtitle}" />
                       </StackPanel>
                       <ItemsControl ItemsSource="{Binding Fields}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:KeySwapFieldViewModel">
                             <Grid ColumnDefinitions="84,*" ColumnSpacing="6" Margin="0,2">
-                              <TextBlock Grid.Column="0" Classes="muted" FontSize="12" VerticalAlignment="Center"
+                              <TextBlock Grid.Column="0" Classes="muted hint" VerticalAlignment="Center"
                                          TextTrimming="CharacterEllipsis" Text="{Binding Label}" />
                               <TextBox Grid.Column="1" Classes="mono" FontSize="12"
                                        Text="{Binding Value}"
@@ -717,7 +715,7 @@
                       ToolTip.Tip="{Binding KeySwaps.ShowAllText}"
                       AutomationProperties.Name="{Binding KeySwaps.ShowAllText}">
                 <!-- Twice as wide as tall, like the chevron: a square box draws it at the top. -->
-                <Path Classes="disclosure" Classes.open="{Binding KeySwaps.ShowAll}" Width="12" Height="6" VerticalAlignment="Center"
+                <Path Classes="disclosure" Classes.open="{Binding KeySwaps.ShowAll}" Width="12" Height="6"
                       Data="{StaticResource Icon.chevronDown}" />
               </Button>
             </StackPanel>
@@ -725,7 +723,7 @@
               <ItemsControl ItemsSource="{Binding KeySwaps.Problems}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding}" />
+                    <TextBlock Classes="muted caption" Text="{Binding}" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -782,7 +780,7 @@
     </Border>
 
     <!-- Says what a drop will do while something is over the grid. -->
-    <Border Classes="card notice" VerticalAlignment="Top"
+    <Border Classes="card notice"
             IsVisible="{Binding IsDragOver}">
       <TextBlock Classes="muted" HorizontalAlignment="Center"
                  Text="{DynamicResource Text.CharacterDetail_Drop_Hint}" />

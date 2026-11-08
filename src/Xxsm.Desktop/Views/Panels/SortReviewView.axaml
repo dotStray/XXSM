@@ -68,10 +68,10 @@
 
       <!-- What an untick means, said before the button; just above the buttons. -->
       <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,10,0,0">
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+        <TextBlock Classes="muted hint"
                    IsVisible="{Binding KeepNoteText, Converter={x:Static ObjectConverters.IsNotNull}}"
                    Text="{Binding KeepNoteText}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+        <TextBlock Classes="muted hint"
                    IsVisible="{Binding UnsortedNoteText, Converter={x:Static ObjectConverters.IsNotNull}}"
                    Text="{Binding UnsortedNoteText}" />
       </StackPanel>
@@ -82,7 +82,7 @@
         <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding IsEmptyWithNothingListed}">
           <TextBlock Classes="subheading" HorizontalAlignment="Center"
                      Text="{DynamicResource Text.SortReview_Empty_Heading}" />
-          <TextBlock Classes="muted" HorizontalAlignment="Center" TextWrapping="Wrap"
+          <TextBlock Classes="muted" HorizontalAlignment="Center"
                      Text="{DynamicResource Text.SortReview_Empty_Body}" />
         </StackPanel>
 
@@ -92,7 +92,7 @@
             <!-- Nothing moves, but something stays put: say so, with why, above the list of what stays. -->
             <StackPanel Spacing="4" Margin="0,0,0,6" IsVisible="{Binding IsEmpty}">
               <TextBlock Classes="subheading" Text="{DynamicResource Text.SortReview_Empty_Heading}" />
-              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EmptyBodyText}" />
+              <TextBlock Classes="muted" Text="{Binding EmptyBodyText}" />
             </StackPanel>
 
             <ItemsControl ItemsSource="{Binding ShownMoves}">
@@ -110,13 +110,13 @@
                                  Foreground="{DynamicResource XxsmTextBrush}" />
 
                       <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Classes="muted" FontSize="12" Text="{Binding FromText}" />
-                        <TextBlock Classes="muted" FontSize="12" Text="→" />
+                        <TextBlock Classes="muted hint" Text="{Binding FromText}" />
+                        <TextBlock Classes="muted hint" Text="→" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource XxsmAccentBrush}"
                                    Text="{Binding ToText}" />
                       </StackPanel>
 
-                      <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                      <TextBlock Classes="muted caption"
                                  Text="{Binding Reason}" />
 
                       <!-- VariantIsUncertain: a name picked the outfit, or the default was used. -->
@@ -149,7 +149,7 @@
                   <StackPanel Spacing="1" Margin="0,4">
                     <TextBlock FontSize="12" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource XxsmTextBrush}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{Binding Reason}" />
                   </StackPanel>
                 </DataTemplate>

@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>One character's hashes as text, from Studio's table and the Character Manager's hash box.</summary>

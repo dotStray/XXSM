@@ -1,9 +1,6 @@
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
-using Xxsm.Core;
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Pictures;
 
 namespace Xxsm.Desktop.Services;
 

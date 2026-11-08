@@ -1,6 +1,3 @@
-using Xxsm.Core.Diagnostics;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Characters;
 
 /// <summary>Everything deleting a custom character took away, kept on disk so the deletion can be undone.</summary>

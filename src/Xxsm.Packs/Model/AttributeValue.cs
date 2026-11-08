@@ -1,7 +1,3 @@
-using System.Globalization;
-using System.Text.Json.Serialization;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Model;
 
 /// <summary>The value of one declared attribute on a variant: an element, a rarity, a list of regions.</summary>

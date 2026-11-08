@@ -1,13 +1,7 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Merge;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>Asks where a custom character's mods go before it is deleted, even when it has none.</summary>
-public sealed partial class CharacterDeleteViewModel : ObservableObject
+public sealed partial class CharacterDeleteViewModel : ObservableState
 {
     private readonly ITextCatalogue _text;
     private readonly IReadOnlyList<CharacterChoiceViewModel> _allTargets;
@@ -97,18 +91,10 @@ public sealed partial class CharacterDeleteViewModel : ObservableObject
     partial void OnSearchTextChanged(string value) => RefreshTargets();
 
     partial void OnToCharacterChanged(bool value)
-    {
-        OnPropertyChanged(nameof(RehomeTo));
-        OnPropertyChanged(nameof(DestinationText));
-        OnPropertyChanged(nameof(CanConfirm));
-    }
+    => OnPropertiesChanged(nameof(RehomeTo), nameof(DestinationText), nameof(CanConfirm));
 
     partial void OnTargetChanged(CharacterChoiceViewModel? value)
-    {
-        OnPropertyChanged(nameof(RehomeTo));
-        OnPropertyChanged(nameof(DestinationText));
-        OnPropertyChanged(nameof(CanConfirm));
-    }
+    => OnPropertiesChanged(nameof(RehomeTo), nameof(DestinationText), nameof(CanConfirm));
 
     private void RefreshTargets()
     {

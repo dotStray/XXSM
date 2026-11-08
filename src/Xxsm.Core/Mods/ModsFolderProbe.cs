@@ -1,12 +1,8 @@
-using Serilog;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>The default <see cref="IModsFolderProbe"/>.</summary>
 public sealed class ModsFolderProbe(IModRepository repository, ILogger logger) : IModsFolderProbe
 {
-    private readonly IModRepository _repository = repository;
     private readonly ILogger _logger = logger.ForContext<ModsFolderProbe>();
 
     /// <inheritdoc />
@@ -54,7 +50,7 @@ public sealed class ModsFolderProbe(IModRepository repository, ILogger logger) :
 
         try
         {
-            inventory = await _repository.ScanAsync(path, cancellationToken).ConfigureAwait(false);
+            inventory = await repository.ScanAsync(path, cancellationToken).ConfigureAwait(false);
         }
         catch (ModOperationException ex)
         {

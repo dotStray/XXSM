@@ -1,13 +1,9 @@
-using Xxsm.Core.Settings;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>The table column widths the user set, kept in <c>settings.json</c>; writes run one at a time.</summary>
 public sealed class ColumnWidthMemory(IAppSettingsStore settings, ViewModelWorkRunner runner, ITextCatalogue text)
 {
     private readonly IAppSettingsStore _settings = settings;
-    private readonly ViewModelWorkRunner _runner = runner;
-    private readonly ITextCatalogue _text = text;
     private readonly Dictionary<string, Dictionary<string, double>> _widths = new(StringComparer.Ordinal);
     private Task _writing = Task.CompletedTask;
 
@@ -82,8 +78,8 @@ public sealed class ColumnWidthMemory(IAppSettingsStore settings, ViewModelWorkR
     {
         await previous.ConfigureAwait(true);
 
-        await _runner.RunAsync(
-            _text[nameof(Strings.Settings_Heading)],
+        await runner.RunAsync(
+            text[nameof(Strings.Settings_Heading)],
             ct => _settings.UpdateAsync(current => current.WithoutColumnWidths(table), ct),
             CancellationToken.None).ConfigureAwait(true);
     }
@@ -93,8 +89,8 @@ public sealed class ColumnWidthMemory(IAppSettingsStore settings, ViewModelWorkR
         await previous.ConfigureAwait(true);
 
         // Not a page's token: a width the user set is written even if they leave the page.
-        await _runner.RunAsync(
-            _text[nameof(Strings.Settings_Heading)],
+        await runner.RunAsync(
+            text[nameof(Strings.Settings_Heading)],
             ct => _settings.UpdateAsync(current => current.WithColumnWidths(table, widths), ct),
             CancellationToken.None).ConfigureAwait(true);
     }

@@ -1,11 +1,3 @@
-using System.CommandLine;
-using System.Globalization;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Text;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary><c>xxsm mod</c>: what a mod folder says about itself, and what can be done to it.</summary>
@@ -48,26 +40,19 @@ internal static class ModCommand
     /// <summary><c>xxsm mod preview</c>: which image the detail pane would show for a mod, and why.</summary>
     private static Command CreatePreview()
     {
-        var folder = new Argument<string?>("folder")
-        {
-            Description = "A single mod folder. Omit it to report every mod in a Mods folder.",
-            Arity = ArgumentArity.ZeroOrOne,
-        };
+        var folder = CliOptions.Argument<string?>("folder",
+            "A single mod folder. Omit it to report every mod in a Mods folder.", arity: ArgumentArity.ZeroOrOne);
 
         var mods = ModsFolderOptions.Mods();
         var game = ModsFolderOptions.Game();
 
-        var command = new Command("preview", "Show which image a mod's thumbnail would come from.")
+        return new Command("preview", "Show which image a mod's thumbnail would come from.")
         {
             folder,
             mods,
             game,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var previews = provider.GetRequiredService<IModPreviewSource>();
             var configs = provider.GetRequiredService<IModConfigStore>();
 
@@ -93,16 +78,12 @@ internal static class ModCommand
                 }
             }
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, rows, () =>
             {
-                return CliJson.Write(rows);
-            }
-
-            WritePreviews(rows);
-            return 0;
+                WritePreviews(rows);
+                return 0;
+            });
         });
-
-        return command;
     }
 
     private static async Task<ModPreviewReport> DescribeAsync(
@@ -149,7 +130,7 @@ internal static class ModCommand
 
     private static Command CreateSignals()
     {
-        var folder = new Argument<string>("folder") { Description = "The mod folder to scan." };
+        var folder = CliOptions.Argument<string>("folder", "The mod folder to scan.");
         var maxDepth = new Option<int>("--max-depth")
         {
             Description = "How many directory levels to descend.",
@@ -162,19 +143,15 @@ internal static class ModCommand
             DefaultValueFactory = _ => ModScanBounds.Default.MaxFiles,
         };
 
-        var command = new Command(
+        return new Command(
             "signals",
             "Extract the hashes, sections and file names a mod folder carries.")
         {
             folder,
             maxDepth,
             maxFiles,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var bounds = new ModScanBounds(
                 parse.GetValue(maxDepth),
                 parse.GetValue(maxFiles),
@@ -216,16 +193,12 @@ internal static class ModCommand
                             : null)),
                 ]);
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, report, () =>
             {
-                return CliJson.Write(report);
-            }
-
-            WriteHuman(report);
-            return 0;
+                WriteHuman(report);
+                return 0;
+            });
         });
-
-        return command;
     }
 
     private static void WriteHuman(ModSignalReport report)

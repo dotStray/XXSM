@@ -1,6 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Desktop.ViewModels.Pages;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One entry in the navigation rail.</summary>

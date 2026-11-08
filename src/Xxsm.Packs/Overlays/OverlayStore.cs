@@ -1,10 +1,4 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Serialization;
 
 namespace Xxsm.Packs.Overlays;
 
@@ -16,8 +10,6 @@ public sealed class OverlayStore(IAppPaths paths, ILogger logger) : IOverlayStor
 
     /// <summary>How many times a change is made again when another program keeps saving the file.</summary>
     private const int Attempts = 5;
-
-    private readonly IAppPaths _paths = paths;
     private readonly ILogger _logger = logger.ForContext<OverlayStore>();
 
     // One turn at a time per game within this program; across programs, the saved file's stamp.
@@ -27,14 +19,14 @@ public sealed class OverlayStore(IAppPaths paths, ILogger logger) : IOverlayStor
     public string GetOverlayPath(string gameId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
-        return PathComparer.Normalize(Path.Combine(_paths.OverlaysDirectory, gameId + OverlayExtension));
+        return PathComparer.Normalize(Path.Combine(paths.OverlaysDirectory, gameId + OverlayExtension));
     }
 
     /// <inheritdoc />
     public string GetBackupPath(string gameId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
-        return PathComparer.Normalize(Path.Combine(_paths.OverlaysDirectory, gameId + BackupExtension));
+        return PathComparer.Normalize(Path.Combine(paths.OverlaysDirectory, gameId + BackupExtension));
     }
 
     /// <inheritdoc />
@@ -158,7 +150,7 @@ public sealed class OverlayStore(IAppPaths paths, ILogger logger) : IOverlayStor
     private async Task<IDisposable> HoldFileAsync(string gameId, CancellationToken cancellationToken)
     {
         // In the state folder, not beside the overlay: people open the overlays folder.
-        var lockPath = Path.Combine(_paths.StateDirectory, "locks", $"overlay-{gameId.ToLowerInvariant()}.lock");
+        var lockPath = Path.Combine(paths.StateDirectory, "locks", $"overlay-{gameId.ToLowerInvariant()}.lock");
 
         try
         {
@@ -185,7 +177,7 @@ public sealed class OverlayStore(IAppPaths paths, ILogger logger) : IOverlayStor
 
         try
         {
-            Directory.CreateDirectory(_paths.OverlaysDirectory);
+            Directory.CreateDirectory(paths.OverlaysDirectory);
 
             // Serialised in full before touching the disk, so a bug cannot leave a truncated overlay.
             var json = Serialize(overlay);

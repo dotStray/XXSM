@@ -23,7 +23,7 @@
 
       <ScrollViewer>
         <StackPanel>
-          <TextBlock Classes="muted" TextWrapping="Wrap"
+          <TextBlock Classes="muted"
                      IsVisible="{Binding IsEmpty}"
                      Text="{DynamicResource Text.WhatsNew_Nothing}" />
           <ItemsControl ItemsSource="{Binding Sections}">

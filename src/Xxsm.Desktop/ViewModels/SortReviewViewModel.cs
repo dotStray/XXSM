@@ -1,10 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Settings;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Sorting;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>Which of the sort review's moves are showing.</summary>
@@ -29,7 +22,6 @@ public sealed partial class SortRowViewModel(
     ITextCatalogue text,
     bool canBeRemembered) : ObservableObject
 {
-    private readonly ITextCatalogue _text = text;
 
     /// <summary>The plan row. Applying a run hands these back, not the view models.</summary>
     public SortRunRow Row { get; } = row;
@@ -47,7 +39,7 @@ public sealed partial class SortRowViewModel(
     /// <summary>Where it is now, or that it is loose at the top of the Mods folder.</summary>
     public string FromText => Row.Mod.VariantFolderName is { Length: > 0 } folder
         ? folder
-        : _text[nameof(Strings.SortReview_Unfiled)];
+        : text[nameof(Strings.SortReview_Unfiled)];
 
     /// <summary>The character folder it would move to.</summary>
     public string ToText => Row.DestinationFolderName;
@@ -60,17 +52,17 @@ public sealed partial class SortRowViewModel(
 
     /// <summary>What kind of guess it is, for the badge: a name picked the outfit, or the default was used.</summary>
     public string CertaintyText => Row.Decision.MemberDecidedByName
-        ? _text[nameof(Strings.SortReview_Guess_Name)]
+        ? text[nameof(Strings.SortReview_Guess_Name)]
         : Row.Decision.IsDefaultVariantFallback
-            ? _text[nameof(Strings.SortReview_Guess_Default)]
-            : _text[nameof(Strings.SortReview_Certain)];
+            ? text[nameof(Strings.SortReview_Guess_Default)]
+            : text[nameof(Strings.SortReview_Certain)];
 
-    /// <summary>Whether the mod folder would be renamed on the way, and to what.</summary>
+    /// <summary>Whether any hash was extracted from the mod.</summary>
     public bool HasHashes => Row.Decision.ExtractedHashes.Count > 0;
 
     /// <summary>How many hashes were found in the mod, for the row's detail line.</summary>
     public string HashesText =>
-        _text.Format(nameof(Strings.SortReview_Hashes), _text.Hashes(Row.Decision.ExtractedHashes.Count));
+        text.Format(nameof(Strings.SortReview_Hashes), text.Hashes(Row.Decision.ExtractedHashes.Count));
 }
 
 /// <summary>The sort review: what a sort would do, before it does anything; only ticked rows move.</summary>
@@ -81,15 +73,8 @@ public sealed partial class SortReviewViewModel(
     INotificationService notifications,
     ViewModelWorkRunner work,
     ITextCatalogue text,
-    Func<CancellationToken, Task> rescan) : ObservableObject
+    Func<CancellationToken, Task> rescan) : ObservableState
 {
-    private readonly GameContext _game = game;
-    private readonly ISortRunner _runner = runner;
-    private readonly IAppSettingsStore _settings = settings;
-    private readonly INotificationService _notifications = notifications;
-    private readonly ViewModelWorkRunner _work = work;
-    private readonly ITextCatalogue _text = text;
-    private readonly Func<CancellationToken, Task> _rescan = rescan;
 
     private SortRunPlan? _plan;
 
@@ -132,17 +117,17 @@ public sealed partial class SortReviewViewModel(
     public bool IsOthersFilter => Filter == SortReviewFilter.Others;
 
     /// <summary>The label on the chip that shows every move.</summary>
-    public string FilterAllText => _text.Format(nameof(Strings.SortReview_Filter_All), Moves.Count);
+    public string FilterAllText => text.Format(nameof(Strings.SortReview_Filter_All), Moves.Count);
 
     /// <summary>The label on the chip that shows hash matches.</summary>
-    public string FilterHashText => _text.Format(nameof(Strings.SortReview_Filter_Hash), CountOf(SortMatchKind.Hash));
+    public string FilterHashText => text.Format(nameof(Strings.SortReview_Filter_Hash), CountOf(SortMatchKind.Hash));
 
     /// <summary>The label on the chip that shows name matches.</summary>
-    public string FilterNameText => _text.Format(nameof(Strings.SortReview_Filter_Name), CountOf(SortMatchKind.Name));
+    public string FilterNameText => text.Format(nameof(Strings.SortReview_Filter_Name), CountOf(SortMatchKind.Name));
 
     /// <summary>The label on the chip that shows what is going to Others.</summary>
     public string FilterOthersText =>
-        _text.Format(nameof(Strings.SortReview_Filter_Others), CountOf(SortMatchKind.Others));
+        text.Format(nameof(Strings.SortReview_Filter_Others), CountOf(SortMatchKind.Others));
 
     /// <summary>Whether any move was found by hash, so its chip can be pressed.</summary>
     public bool HasHashMoves => CountOf(SortMatchKind.Hash) > 0;
@@ -158,19 +143,19 @@ public sealed partial class SortReviewViewModel(
 
     /// <summary>The panel's title.</summary>
     public string Heading => CharacterName is { Length: > 0 } character
-        ? _text.Format(nameof(Strings.SortReview_Heading_Character), character)
-        : _text[nameof(Strings.SortReview_Heading)];
+        ? text.Format(nameof(Strings.SortReview_Heading_Character), character)
+        : text[nameof(Strings.SortReview_Heading)];
 
     /// <summary>The count line: how many were looked at, would move, and are already filed.</summary>
-    public string SummaryText => _text.Format(
+    public string SummaryText => text.Format(
         nameof(Strings.SortReview_Summary),
-        _text.Mods(Moves.Count + Unchanged.Count),
-        _text.Mods(Moves.Count),
-        _text.Mods(Unchanged.Count));
+        text.Mods(Moves.Count + Unchanged.Count),
+        text.Mods(Moves.Count),
+        text.Mods(Unchanged.Count));
 
     /// <summary>The header on the collapsed "staying put" section.</summary>
     public string UnchangedText =>
-        _text.ForCount(Unchanged.Count, nameof(Strings.SortReview_Unchanged_One), nameof(Strings.SortReview_Unchanged), _text.Mods(Unchanged.Count));
+        text.ForCount(Unchanged.Count, nameof(Strings.SortReview_Unchanged_One), nameof(Strings.SortReview_Unchanged), text.Mods(Unchanged.Count));
 
     /// <summary>How many of the showing rows are ticked.</summary>
     public int SelectedCount => ShownMoves.Count(row => row.IsSelected);
@@ -183,20 +168,20 @@ public sealed partial class SortReviewViewModel(
 
     /// <summary>The apply button's label: the moves when there are any, else the keeping.</summary>
     public string ApplyText => SelectedCount == 0 && KeepCount > 0
-        ? _text.Format(nameof(Strings.SortReview_Keep), _text.Mods(KeepCount))
-        : _text.Format(nameof(Strings.SortReview_Apply), _text.Mods(SelectedCount));
+        ? text.Format(nameof(Strings.SortReview_Keep), text.Mods(KeepCount))
+        : text.Format(nameof(Strings.SortReview_Apply), text.Mods(SelectedCount));
 
     /// <summary>Whether there is anything to move or to keep.</summary>
     public bool CanApply => (SelectedCount > 0 || KeepCount > 0) && !IsPlanning;
 
     /// <summary>What unticking rows under a character will do, or null when none are unticked.</summary>
     public string? KeepNoteText => KeepCount > 0
-        ? _text.Format(nameof(Strings.SortReview_KeepNote), _text.Mods(KeepCount))
+        ? text.Format(nameof(Strings.SortReview_KeepNote), text.Mods(KeepCount))
         : null;
 
     /// <summary>What unticking loose or <c>Others</c> rows will do, or null when none are unticked.</summary>
     public string? UnsortedNoteText => UntickedUnsortedCount > 0
-        ? _text.Format(nameof(Strings.SortReview_UnsortedNote), _text.Mods(UntickedUnsortedCount))
+        ? text.Format(nameof(Strings.SortReview_UnsortedNote), text.Mods(UntickedUnsortedCount))
         : null;
 
     /// <summary>Whether any mod would move at all.</summary>
@@ -219,8 +204,8 @@ public sealed partial class SortReviewViewModel(
 
     /// <summary>Under "Nothing to move": that everything is filed, or that what is left could not be identified.</summary>
     public string EmptyBodyText => HasUnidentified
-        ? _text[nameof(Strings.SortReview_Empty_Unidentified)]
-        : _text[nameof(Strings.SortReview_Empty_Body)];
+        ? text[nameof(Strings.SortReview_Empty_Unidentified)]
+        : text[nameof(Strings.SortReview_Empty_Body)];
 
     /// <summary>Works out what a sort would do, and shows it. Changes nothing.</summary>
     /// <param name="internalName">A character to narrow to, or null for the whole Mods folder.</param>
@@ -238,14 +223,14 @@ public sealed partial class SortReviewViewModel(
     /// <summary>Shows what a sort would do with the mods no character owns (Unsorted). Changes nothing.</summary>
     public Task OpenUnsortedAsync(CancellationToken cancellationToken) =>
         OpenCoreAsync(
-            _text[nameof(Strings.Characters_Unsorted)],
+            text[nameof(Strings.Characters_Unsorted)],
             (plan, data) => plan.ForUnsorted(data),
             cancellationToken);
 
     /// <summary>Shows what a sort would do with the mods in <c>Others</c>: the Others tile. Changes nothing.</summary>
     public Task OpenOthersAsync(CancellationToken cancellationToken) =>
         OpenCoreAsync(
-            _text[nameof(Strings.Characters_Others)],
+            text[nameof(Strings.Characters_Others)],
             (plan, data) => plan.ForOthers(data),
             cancellationToken);
 
@@ -254,7 +239,7 @@ public sealed partial class SortReviewViewModel(
         Func<SortRunPlan, Xxsm.Packs.Merge.GameData, SortRunPlan> narrow,
         CancellationToken cancellationToken)
     {
-        if (_game.Data is not { } data || _game.ModsDirectory is not { Length: > 0 } modsDirectory)
+        if (game.Data is not { } data || game.ModsDirectory is not { Length: > 0 } modsDirectory)
         {
             return;
         }
@@ -268,13 +253,13 @@ public sealed partial class SortReviewViewModel(
         // A plan that comes back after the review closed or reopened is not this review's answer.
         var opening = ++_opening;
 
-        var planned = await _work.RunAsync(
+        var planned = await work.RunAsync(
             Heading,
             async ct =>
             {
-                var saved = await _settings.ReadAsync(ct).ConfigureAwait(true);
+                var saved = await settings.ReadAsync(ct).ConfigureAwait(true);
 
-                var plan = await _runner
+                var plan = await runner
                     .PlanAsync(modsDirectory, data, saved.Sort.ToSortSettings(), ct)
                     .ConfigureAwait(true);
 
@@ -292,7 +277,7 @@ public sealed partial class SortReviewViewModel(
                 foreach (var row in plan.Rows)
                 {
                     var view = new SortRowViewModel(
-                        row, _text, UnsortedMods.CharacterFor(row.Mod.VariantFolderName, data) is not null);
+                        row, text, UnsortedMods.CharacterFor(row.Mod.VariantFolderName, data) is not null);
                     view.PropertyChanged += OnRowChanged;
 
                     (row.WillMove ? Moves : Unchanged).Add(view);
@@ -319,123 +304,6 @@ public sealed partial class SortReviewViewModel(
         }
 
         RaiseCounts();
-    }
-
-    /// <summary>Moves the mods whose rows are still ticked.</summary>
-    [RelayCommand]
-    private Task ApplyAsync()
-    {
-        if (_plan is not { } plan || !CanApply || _game.Data is not { } data)
-        {
-            return Task.CompletedTask;
-        }
-
-        var rows = ShownMoves.Where(row => row.IsSelected).Select(row => row.Row).ToList();
-
-        // Unticked under a character is remembered, so the next sort does not ask again.
-        var unticked = ShownMoves.Where(row => !row.IsSelected).Select(row => row.Row).ToList();
-
-        return _work.RunAsync(
-            Heading,
-            async ct =>
-            {
-                if (unticked.Count > 0)
-                {
-                    ReportKept(await _runner.KeepAsync(unticked, data, ct).ConfigureAwait(true));
-                }
-
-                if (rows.Count == 0)
-                {
-                    Close();
-                    await _rescan(ct).ConfigureAwait(true);
-                    return;
-                }
-
-                var result = await _runner.ApplyAsync(plan.ModsDirectory, rows, ct).ConfigureAwait(true);
-
-                Close();
-                await _rescan(ct).ConfigureAwait(true);
-
-                // The undo offer lives on the notice: the review has closed by now.
-                Notification? notice = null;
-
-                var undo = result.MovedCount > 0
-                    ? new AsyncRelayCommand(async () =>
-                    {
-                        var ok = await UndoAsync(plan.ModsDirectory, result.RunId).ConfigureAwait(true);
-
-                        if (ok && notice is not null)
-                        {
-                            // The offer is spent; a failed undo keeps its button.
-                            _notifications.Dismiss(notice);
-                        }
-                    })
-                    : null;
-
-                notice = _notifications.Add(
-                    result.Failures.Count > 0 ? NotificationSeverity.Warning : NotificationSeverity.Information,
-                    _text[nameof(Strings.SortReview_Heading)],
-                    result.Failures.Count > 0
-                        ? _text.Format(
-                            nameof(Strings.SortReview_Done_WithFailures),
-                            _text.Mods(result.MovedCount),
-                            _text.Mods(result.Failures.Count),
-                            result.RunId)
-                        : _text.Format(
-                            nameof(Strings.SortReview_Done), _text.Mods(result.MovedCount), result.RunId),
-                    action: undo,
-                    actionText: undo is null ? null : _text[nameof(Strings.Notifications_Undo)]);
-
-                foreach (var failure in result.Failures)
-                {
-                    _notifications.Add(
-                        NotificationSeverity.Error, failure.Row.Mod.DisplayName, failure.Error!);
-                }
-            },
-            CancellationToken.None);
-    }
-
-    /// <summary>Puts a whole sort run back, by its id rather than the latest; what cannot come back is named.</summary>
-    private Task<bool> UndoAsync(string modsDirectory, string runId) => _work.RunAsync(
-        _text[nameof(Strings.Notifications_Undo)],
-        async ct =>
-        {
-            var undone = await _runner.UndoAsync(modsDirectory, runId, ct).ConfigureAwait(true);
-
-            await _rescan(ct).ConfigureAwait(true);
-
-            _notifications.Add(
-                undone.Skipped.Count > 0 ? NotificationSeverity.Warning : NotificationSeverity.Information,
-                _text[nameof(Strings.Notifications_Undo)],
-                undone.Skipped.Count > 0
-                    ? _text.ForCount(undone.Skipped.Count, nameof(Strings.SortReview_Undone_WithSkips_One), nameof(Strings.SortReview_Undone_WithSkips),
-                        _text.Mods(undone.RestoredCount),
-                        _text.Mods(undone.Skipped.Count))
-                    : _text.Format(
-                        nameof(Strings.SortReview_Undone), _text.Mods(undone.RestoredCount)));
-
-            foreach (var skipped in undone.Skipped)
-            {
-                _notifications.Add(NotificationSeverity.Warning, skipped.From, skipped.Note!);
-            }
-        },
-        CancellationToken.None);
-
-    /// <summary>Says what keeping the unticked rows did.</summary>
-    private void ReportKept(SortKeepResult kept)
-    {
-        if (kept.Remembered.Count > 0)
-        {
-            _notifications.Add(
-                NotificationSeverity.Information,
-                _text[nameof(Strings.SortReview_Heading)],
-                _text.Format(nameof(Strings.SortReview_Kept), _text.Mods(kept.Remembered.Count)));
-        }
-
-        foreach (var failure in kept.Failures)
-        {
-            _notifications.Add(NotificationSeverity.Error, failure.Row.Mod.DisplayName, failure.Error);
-        }
     }
 
     /// <summary>Ticks every row.</summary>
@@ -486,40 +354,26 @@ public sealed partial class SortReviewViewModel(
 
     private void RefreshShown()
     {
-        ShownMoves.Clear();
-
-        foreach (var row in Moves.Where(row => Filter switch
+        CollectionItems.Replace(ShownMoves, () => Moves.Where(row => Filter switch
                  {
                      SortReviewFilter.Hash => row.Row.MatchKind == SortMatchKind.Hash,
                      SortReviewFilter.Name => row.Row.MatchKind == SortMatchKind.Name,
                      SortReviewFilter.Others => row.Row.MatchKind == SortMatchKind.Others,
                      _ => true,
-                 }))
-        {
-            ShownMoves.Add(row);
-        }
+                 }));
 
         RaiseSelection();
     }
 
     private void RaiseSelection()
     {
-        OnPropertyChanged(nameof(SelectedCount));
-        OnPropertyChanged(nameof(KeepCount));
-        OnPropertyChanged(nameof(UntickedUnsortedCount));
-        OnPropertyChanged(nameof(ApplyText));
-        OnPropertyChanged(nameof(CanApply));
-        OnPropertyChanged(nameof(KeepNoteText));
-        OnPropertyChanged(nameof(UnsortedNoteText));
+        OnPropertiesChanged(
+            nameof(SelectedCount), nameof(KeepCount), nameof(UntickedUnsortedCount), nameof(ApplyText),
+            nameof(CanApply), nameof(KeepNoteText), nameof(UnsortedNoteText));
     }
 
     private void RaiseFilterChoice()
-    {
-        OnPropertyChanged(nameof(IsAllFilter));
-        OnPropertyChanged(nameof(IsHashFilter));
-        OnPropertyChanged(nameof(IsNameFilter));
-        OnPropertyChanged(nameof(IsOthersFilter));
-    }
+    => OnPropertiesChanged(nameof(IsAllFilter), nameof(IsHashFilter), nameof(IsNameFilter), nameof(IsOthersFilter));
 
     private void Clear()
     {
@@ -547,24 +401,13 @@ public sealed partial class SortReviewViewModel(
 
     private void RaiseCounts()
     {
-        OnPropertyChanged(nameof(Heading));
-        OnPropertyChanged(nameof(SummaryText));
-        OnPropertyChanged(nameof(UnchangedText));
+        OnPropertiesChanged(nameof(Heading), nameof(SummaryText), nameof(UnchangedText));
         RaiseSelection();
-        OnPropertyChanged(nameof(HasMoves));
-        OnPropertyChanged(nameof(HasUnchanged));
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(IsEmptyWithNothingListed));
-        OnPropertyChanged(nameof(HasRows));
-        OnPropertyChanged(nameof(HasUnidentified));
-        OnPropertyChanged(nameof(EmptyBodyText));
-        OnPropertyChanged(nameof(FilterAllText));
-        OnPropertyChanged(nameof(FilterHashText));
-        OnPropertyChanged(nameof(FilterNameText));
-        OnPropertyChanged(nameof(FilterOthersText));
-        OnPropertyChanged(nameof(HasHashMoves));
-        OnPropertyChanged(nameof(HasNameMoves));
-        OnPropertyChanged(nameof(HasOthersMoves));
+        OnPropertiesChanged(
+            nameof(HasMoves), nameof(HasUnchanged), nameof(IsEmpty), nameof(IsEmptyWithNothingListed), nameof(HasRows),
+            nameof(HasUnidentified), nameof(EmptyBodyText), nameof(FilterAllText), nameof(FilterHashText),
+            nameof(FilterNameText), nameof(FilterOthersText), nameof(HasHashMoves), nameof(HasNameMoves),
+            nameof(HasOthersMoves));
     }
 
     partial void OnFilterChanged(SortReviewFilter value)
@@ -574,11 +417,7 @@ public sealed partial class SortReviewViewModel(
     }
 
     partial void OnIsPlanningChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanApply));
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(IsEmptyWithNothingListed));
-    }
+    => OnPropertiesChanged(nameof(CanApply), nameof(IsEmpty), nameof(IsEmptyWithNothingListed));
 
     partial void OnCharacterNameChanged(string? value) => OnPropertyChanged(nameof(Heading));
 }

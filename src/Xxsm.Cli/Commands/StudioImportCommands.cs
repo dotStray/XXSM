@@ -1,9 +1,3 @@
-using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core.Text;
-using Xxsm.Packs.Studio;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary><c>xxsm studio import</c>: the four bulk importers, each previewing first.</summary>
@@ -24,24 +18,17 @@ internal static class StudioImportCommands
     private static Command CreateAssets()
     {
         var game = StudioCommand.GameArgument();
-        var source = new Argument<string>("source")
-        {
-            Description = "An assets repository: its folder, or the zip GitHub's Download ZIP button gives.",
-        };
+        var source = CliOptions.Argument<string>("source",
+            "An assets repository: its folder, or the zip GitHub's Download ZIP button gives.");
         var dryRun = DryRun();
-        var everything = new Option<bool>("--all")
-        {
-            Description = "Also import rows that start unticked, such as weapons and other data folders.",
-        };
+        var everything = CliOptions.Option<bool>("--all",
+            "Also import rows that start unticked, such as weapons and other data folders.");
 
-        var command = new Command("assets", "Import characters and their hashes from a model-importer assets repository.")
+        return new Command("assets", "Import characters and their hashes from a model-importer assets repository.")
         {
             game, source, dryRun, everything,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var importer = provider.GetRequiredService<IHashAssetsImporter>();
             var draft = await StudioCommand.LoadAsync(provider, parse.GetValue(game)!, cancellationToken).ConfigureAwait(false);
             var plan = await importer.PlanAsync(draft, Path.GetFullPath(parse.GetValue(source)!), cancellationToken).ConfigureAwait(false);
@@ -57,24 +44,19 @@ internal static class StudioImportCommands
                     cancellationToken)
                 .ConfigureAwait(false);
         });
-
-        return command;
     }
 
     private static Command CreateMods()
     {
         var game = StudioCommand.GameArgument();
-        var source = new Argument<string>("folder") { Description = "A Mods folder with a folder for each character." };
+        var source = CliOptions.Argument<string>("folder", "A Mods folder with a folder for each character.");
         var dryRun = DryRun();
 
-        var command = new Command("mods", "Import a character for each character folder in a Mods folder, with the hashes its mods use.")
+        return new Command("mods", "Import a character for each character folder in a Mods folder, with the hashes its mods use.")
         {
             game, source, dryRun,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var importer = provider.GetRequiredService<IModsFolderImporter>();
             var draft = await StudioCommand.LoadAsync(provider, parse.GetValue(game)!, cancellationToken).ConfigureAwait(false);
             var plan = await importer.PlanAsync(draft, Path.GetFullPath(parse.GetValue(source)!), cancellationToken).ConfigureAwait(false);
@@ -90,25 +72,21 @@ internal static class StudioImportCommands
                     cancellationToken)
                 .ConfigureAwait(false);
         });
-
-        return command;
     }
 
     private static Command CreatePictures()
     {
         var game = StudioCommand.GameArgument();
-        var source = new Argument<string>("folder") { Description = "A folder of PNG, JPEG or WebP pictures named after the characters." };
+        var source = CliOptions.Argument<string>("folder",
+            "A folder of PNG, JPEG or WebP pictures named after the characters.");
         var dryRun = DryRun();
-        var replace = new Option<bool>("--replace") { Description = "Also replace portraits characters already have." };
+        var replace = CliOptions.Option<bool>("--replace", "Also replace portraits characters already have.");
 
-        var command = new Command("pictures", "Give characters portraits from a folder of pictures, matched by file name.")
+        return new Command("pictures", "Give characters portraits from a folder of pictures, matched by file name.")
         {
             game, source, dryRun, replace,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var importer = provider.GetRequiredService<IPortraitFolderImporter>();
             var draft = await StudioCommand.LoadAsync(provider, parse.GetValue(game)!, cancellationToken).ConfigureAwait(false);
             var plan = await importer.PlanAsync(draft, Path.GetFullPath(parse.GetValue(source)!), cancellationToken).ConfigureAwait(false);
@@ -170,32 +148,23 @@ internal static class StudioImportCommands
             WriteOutcome(outcome);
             return 0;
         });
-
-        return command;
     }
 
     private static Command CreateSheet()
     {
         var game = StudioCommand.GameArgument();
-        var source = new Argument<string>("file") { Description = "A CSV or TSV file with a header row." };
+        var source = CliOptions.Argument<string>("file", "A CSV or TSV file with a header row.");
         var dryRun = DryRun();
-        var columns = new Option<string[]>("--column")
-        {
-            Description =
-                "Say what a column is for, as NUMBER=FIELD, counting from 1. FIELD is name, internalName, base, " +
+        var columns = CliOptions.Option<string[]>("--column",
+            "Say what a column is for, as NUMBER=FIELD, counting from 1. FIELD is name, internalName, base, " +
                 "default, aliases, modFilesName, releaseDate, notes, hidden, image, ignore, or one of the game's attributes. " +
-                "May be given more than once; other columns are guessed from their headers.",
-            AllowMultipleArgumentsPerToken = true,
-        };
+                "May be given more than once; other columns are guessed from their headers.", multiple: true);
 
-        var command = new Command("sheet", "Import or update characters from a spreadsheet saved as CSV or TSV.")
+        return new Command("sheet", "Import or update characters from a spreadsheet saved as CSV or TSV.")
         {
             game, source, dryRun, columns,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var importer = provider.GetRequiredService<ISpreadsheetImporter>();
             var draft = await StudioCommand.LoadAsync(provider, parse.GetValue(game)!, cancellationToken).ConfigureAwait(false);
             var plan = await importer.PlanAsync(draft, Path.GetFullPath(parse.GetValue(source)!), cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -273,8 +242,6 @@ internal static class StudioImportCommands
             WriteOutcome(outcome);
             return 0;
         });
-
-        return command;
     }
 
     private static SpreadsheetColumn? ParseColumn(string text, int columnCount, PackDraft draft)
@@ -412,7 +379,7 @@ internal static class StudioImportCommands
             return false;
         }
 
-        Console.Out.WriteLine(CliJson.Serialize(new StudioImportReport(
+        CliJson.Write(new StudioImportReport(
             draft.GameId,
             source,
             outcome is not null,
@@ -420,7 +387,7 @@ internal static class StudioImportCommands
             outcome?.Updated ?? [],
             outcome?.Skipped ?? [],
             rows,
-            diagnostics)));
+            diagnostics));
 
         return true;
     }

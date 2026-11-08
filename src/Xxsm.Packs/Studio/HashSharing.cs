@@ -1,6 +1,3 @@
-using Xxsm.Core.Hashes;
-using Xxsm.Packs.Sorting;
-
 namespace Xxsm.Packs.Studio;
 
 /// <summary>Which hashes a draft's characters share, and who carries a hash, by the validator's rule.</summary>

@@ -1,5 +1,3 @@
-using Xxsm.Packs.Loading;
-
 namespace Xxsm.Packs.Studio;
 
 /// <summary>Reads and writes Pack Studio drafts as loose pack files, atomically, with a backup.</summary>

@@ -12,7 +12,7 @@
 
       <StackPanel Spacing="4">
         <TextBlock Classes="subheading" Text="{DynamicResource Text.FolderRename_Heading}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{DynamicResource Text.FolderRename_Body}" />
+        <TextBlock Classes="muted" Text="{DynamicResource Text.FolderRename_Body}" />
       </StackPanel>
 
       <ItemsControl ItemsSource="{Binding Choices}">

@@ -1,5 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One configured place packs are downloaded from.</summary>

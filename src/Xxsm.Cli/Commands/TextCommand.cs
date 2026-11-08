@@ -1,11 +1,3 @@
-using System.CommandLine;
-using System.Globalization;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Core.Text;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary><c>xxsm text</c>: the wording the desktop app shows, from <c>text.reference.json</c>.</summary>
@@ -25,12 +17,9 @@ internal static class TextCommand
 
     private static Command CreateShow()
     {
-        var command = new Command("show", "Where the wording files are and what they change.");
-
-        command.SetAction(async (parse, cancellationToken) =>
+        return new Command("show", "Where the wording files are and what they change.")
+            .SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var store = provider.GetRequiredService<ITextOverrideStore>();
             var reference = await store.ReadReferenceAsync(cancellationToken).ConfigureAwait(false);
             var overrides = store.Read();
@@ -70,27 +59,19 @@ internal static class TextCommand
 
             return 0;
         });
-
-        return command;
     }
 
     private static Command CreateInit()
     {
-        var force = new Option<bool>("--force")
-        {
-            Description = "Replace an existing file. It holds edits that exist nowhere else.",
-        };
+        var force = CliOptions.Option<bool>("--force",
+            "Replace an existing file. It holds edits that exist nowhere else.");
 
-        var command = new Command(
+        return new Command(
             "init", "Create text.json with every name present and switched off.")
         {
             force,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var store = provider.GetRequiredService<ITextOverrideStore>();
 
             var reference = await store.ReadReferenceAsync(cancellationToken).ConfigureAwait(false)
@@ -111,19 +92,13 @@ internal static class TextCommand
 
             return 0;
         });
-
-        return command;
     }
 
     private static Command CreateCheck()
     {
-        var command = new Command(
-            "check", "Check text.json parses and that every name in it still exists.");
-
-        command.SetAction(async (parse, cancellationToken) =>
+        return new Command(
+            "check", "Check text.json parses and that every name in it still exists.").SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var store = provider.GetRequiredService<ITextOverrideStore>();
             var overrides = store.Read();
 
@@ -172,7 +147,5 @@ internal static class TextCommand
 
             return 0;
         });
-
-        return command;
     }
 }

@@ -1,7 +1,3 @@
-using Avalonia.Media.Imaging;
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Desktop.Services;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>A game's icon beside its name: its pack's picture, or its first letter when there is none.</summary>

@@ -13,8 +13,8 @@
 
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,12">
         <TextBlock Classes="subheading" Text="{Binding Heading}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SummaryText}" />
-        <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+        <TextBlock Classes="muted" Text="{Binding SummaryText}" />
+        <TextBlock Classes="muted caption"
                    Text="{DynamicResource Text.SkippedUpdates_Body}" />
         <!-- Opened for another game it only reads, and says why: taking a field writes the selected game's overlay. -->
         <TextBlock FontSize="12" TextWrapping="Wrap"
@@ -64,8 +64,8 @@
                                   IsChecked="{Binding IsSelected}"
                                   AutomationProperties.Name="{Binding Field}" />
                         <StackPanel Grid.Column="1" Spacing="1">
-                          <TextBlock Classes="muted" FontSize="11" Text="{Binding Field}" />
-                          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                          <TextBlock Classes="muted caption" Text="{Binding Field}" />
+                          <TextBlock Classes="muted hint"
                                      Text="{Binding PackOldText}" />
                         </StackPanel>
                         <TextBlock Grid.Column="2" FontSize="12" TextWrapping="Wrap"

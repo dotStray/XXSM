@@ -1,19 +1,9 @@
-using Serilog;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Overlays;
-
 namespace Xxsm.Packs.Merge;
 
 /// <summary>Merges a Game Pack with the user's overlay into the model everything else reads.</summary>
 /// <remarks>Per field, the overlay wins; an explicit null clears. Locks are not enforced here.</remarks>
 public sealed class GameDataService(IGamePackLoader loader, IOverlayStore overlays, ILogger logger) : IGameDataService
 {
-    private readonly IGamePackLoader _loader = loader;
-    private readonly IOverlayStore _overlays = overlays;
     private readonly ILogger _logger = logger.ForContext<GameDataService>();
 
     /// <inheritdoc />
@@ -26,9 +16,9 @@ public sealed class GameDataService(IGamePackLoader loader, IOverlayStore overla
 
         var pack = string.IsNullOrWhiteSpace(packDirectory)
             ? null
-            : await _loader.LoadAsync(packDirectory, cancellationToken).ConfigureAwait(false);
+            : await loader.LoadAsync(packDirectory, cancellationToken).ConfigureAwait(false);
 
-        var overlay = await _overlays.ReadAsync(gameId, cancellationToken).ConfigureAwait(false);
+        var overlay = await overlays.ReadAsync(gameId, cancellationToken).ConfigureAwait(false);
 
         return Merge(gameId, pack, overlay);
     }

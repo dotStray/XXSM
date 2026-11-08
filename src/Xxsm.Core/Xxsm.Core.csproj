@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Document behavior and constraints; omit obvious member and parameter descriptions. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
   <!-- Domain and all I/O. Never references Avalonia. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" />
@@ -10,6 +15,19 @@
 
     <!-- Reads mod archives. -->
     <PackageReference Include="SharpCompress" />
+  </ItemGroup>
+
+  <!-- Namespaces used throughout this project. -->
+  <ItemGroup>
+    <Using Include="Serilog" />
+    <Using Include="Xxsm.Core.Io" />
+    <Using Include="System.Globalization" />
+    <Using Include="System.Text" />
+    <Using Include="System.Text.Json" />
+    <Using Include="System.Text.Json.Serialization" />
+    <Using Include="Xxsm.Core.Diagnostics" />
+    <Using Include="Xxsm.Core.Mods" />
+    <Using Include="Xxsm.Core.Serialization" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,3 @@
-using Serilog;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Ini;
 
 /// <summary>The default <see cref="IIniFileService"/>, reading and writing the real filesystem.</summary>

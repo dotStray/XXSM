@@ -15,7 +15,7 @@
         <TextBlock Classes="subheading" Text="{DynamicResource Text.CaughtUp_Heading}" />
         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource XxsmTextBrush}"
                    Text="{Binding SummaryText}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+        <TextBlock Classes="muted hint"
                    Text="{DynamicResource Text.CaughtUp_Body}" />
       </StackPanel>
 
@@ -39,7 +39,7 @@
                           AutomationProperties.Name="{Binding DisplayName}" />
                 <StackPanel Grid.Column="1" Spacing="2">
                   <TextBlock Foreground="{DynamicResource XxsmTextBrush}" Text="{Binding DisplayName}" />
-                  <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding FieldsText}" />
+                  <TextBlock Classes="muted caption" Text="{Binding FieldsText}" />
                 </StackPanel>
               </Grid>
             </DataTemplate>

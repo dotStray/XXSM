@@ -1,6 +1,3 @@
-using Serilog;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>The default <see cref="IModPreviewSource"/>.</summary>

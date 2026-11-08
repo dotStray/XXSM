@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Packs.Registry;
 
 /// <summary>The user's choices about where packs come from and which versions they want.</summary>

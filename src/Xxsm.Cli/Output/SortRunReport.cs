@@ -23,7 +23,7 @@ public sealed record SortRunReport(
     int PlannedMoveCount,
     int MovedCount,
     IReadOnlyList<SortRunRowReport> Rows,
-    IReadOnlyList<SortRunFailureReport> Failures,
+    IReadOnlyList<FailureReport> Failures,
     IReadOnlyList<ScanDiagnostic> Diagnostics,
     IReadOnlyList<string> KeptRemembered,
     IReadOnlyList<string> KeptNotRemembered);
@@ -49,10 +49,7 @@ public sealed record SortRunRowReport(
     string Reason,
     string? MovedTo);
 
-/// <summary>A mod a sort run could not move.</summary>
-/// <param name="Mod">The mod's name.</param>
-/// <param name="Error">The reason, including the operating system's own words.</param>
-public sealed record SortRunFailureReport(string Mod, string Error);
+// Moved to ProfileAndModReports.cs as the shared FailureReport.
 
 /// <summary>What undoing a sort run did.</summary>
 /// <param name="RunId">The run that was undone.</param>

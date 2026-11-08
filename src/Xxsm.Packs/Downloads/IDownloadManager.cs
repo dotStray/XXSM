@@ -1,5 +1,3 @@
-using Xxsm.Core.GameBanana;
-
 namespace Xxsm.Packs.Downloads;
 
 /// <summary>Runs GameBanana downloads in the background and remembers what became of each one.</summary>

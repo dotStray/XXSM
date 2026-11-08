@@ -1,6 +1,3 @@
-using Avalonia;
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Controls;
 
 /// <summary>A row with something at each end that becomes a stack of lines when too narrow for both.</summary>

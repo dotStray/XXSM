@@ -1,8 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Settings;
-using Xxsm.Packs.Merge;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>Which game the shell is showing, and what the pages derive from it; filled in by the shell.</summary>

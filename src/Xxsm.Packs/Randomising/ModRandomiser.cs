@@ -1,8 +1,3 @@
-using Serilog;
-using Xxsm.Core.Mods;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Sorting;
-
 namespace Xxsm.Packs.Randomising;
 
 /// <summary>One character the randomiser would change, and the mod it chose.</summary>
@@ -74,7 +69,6 @@ public interface IModRandomiser
 /// <summary>The default <see cref="IModRandomiser"/>.</summary>
 public sealed class ModRandomiser(IModSwitcher switcher, ILogger logger) : IModRandomiser
 {
-    private readonly IModSwitcher _switcher = switcher;
     private readonly ILogger _logger = logger.ForContext<ModRandomiser>();
 
     /// <inheritdoc />
@@ -132,7 +126,7 @@ public sealed class ModRandomiser(IModSwitcher switcher, ILogger logger) : IModR
     {
         ArgumentNullException.ThrowIfNull(rows);
 
-        var result = await _switcher
+        var result = await switcher
             .ApplyAsync(modsDirectory, [.. rows.SelectMany(row => row.Switches)], ModSwitchSource.Randomiser, null, cancellationToken)
             .ConfigureAwait(false);
 

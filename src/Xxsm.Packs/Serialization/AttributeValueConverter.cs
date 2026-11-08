@@ -1,7 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Serialization;
 
 /// <summary>Reads an attribute value written as a string, a number or a string array; writes that shape back.</summary>

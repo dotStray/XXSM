@@ -1,10 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Desktop.Services;
 using Xxsm.Packs.Importing;
 
 namespace Xxsm.Desktop.ViewModels;
@@ -80,7 +73,7 @@ public sealed partial class ImportDisagreementViewModel : ObservableObject
 
 /// <summary>"Bring in details from XX-Mod-Manager": what another manager knew, and the answers needed first.</summary>
 /// <remarks>Writes each mod's <c>.xxsm/mod.json</c> and moves nothing; the sort review files them after.</remarks>
-public sealed partial class ModImportViewModel : ObservableObject
+public sealed partial class ModImportViewModel : ObservableState
 {
     private readonly GameContext _game;
     private readonly IModImporter _importer;
@@ -411,12 +404,10 @@ public sealed partial class ModImportViewModel : ObservableObject
             }
         }
 
-        Tags.Clear();
-
-        foreach (var tag in plan.UnmatchedTags)
-        {
-            Tags.Add(new ImportTagViewModel(tag.Tag, _text.Mods(tag.ModCount), null, this));
-        }
+        CollectionItems.Replace(
+            Tags,
+            () => plan.UnmatchedTags,
+            tag => new ImportTagViewModel(tag.Tag, _text.Mods(tag.ModCount), null, this));
 
         foreach (var (tag, internalName) in _choices.OrderBy(pair => pair.Key, StringComparer.CurrentCultureIgnoreCase))
         {
@@ -433,32 +424,24 @@ public sealed partial class ModImportViewModel : ObservableObject
             }
         }
 
-        Disagreements.Clear();
+        CollectionItems.Replace(
+            Disagreements,
+            () => plan.Disagreements,
+            row => new ImportDisagreementViewModel(row, _text) { FollowTag = !unticked.Contains(row.ModFolder) });
 
-        foreach (var row in plan.Disagreements)
-        {
-            Disagreements.Add(new ImportDisagreementViewModel(row, _text) { FollowTag = !unticked.Contains(row.ModFolder) });
-        }
-
-        Problems.Clear();
-
-        foreach (var row in plan.Rows.Where(row => row.Problem is not null))
-        {
-            Problems.Add(row.ModName + ": " + row.Problem);
-        }
+        CollectionItems.Replace(
+            Problems,
+            () => plan.Rows.Where(row => row.Problem is not null),
+            row => row.ModName + ": " + row.Problem);
 
         RaiseLists();
     }
 
     private void RaiseLists()
     {
-        OnPropertyChanged(nameof(HasTags));
-        OnPropertyChanged(nameof(HasDisagreements));
-        OnPropertyChanged(nameof(HasProblems));
-        OnPropertyChanged(nameof(CanApply));
-        OnPropertyChanged(nameof(ApplyText));
-        OnPropertyChanged(nameof(ShowNothing));
-        OnPropertyChanged(nameof(ShowFills));
+        OnPropertiesChanged(
+            nameof(HasTags), nameof(HasDisagreements), nameof(HasProblems), nameof(CanApply), nameof(ApplyText),
+            nameof(ShowNothing), nameof(ShowFills));
     }
 
     private string Sources(ModImportPlan plan) =>

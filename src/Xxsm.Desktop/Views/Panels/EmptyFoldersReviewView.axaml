@@ -12,7 +12,7 @@
 
       <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
         <TextBlock Classes="subheading" Text="{DynamicResource Text.EmptyFolders_Heading}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{DynamicResource Text.EmptyFolders_Body}" />
+        <TextBlock Classes="muted" Text="{DynamicResource Text.EmptyFolders_Body}" />
       </StackPanel>
 
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="0,12,0,0">
@@ -42,7 +42,7 @@
                 <StackPanel Grid.Column="1" Spacing="2">
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                              Foreground="{DynamicResource XxsmTextBrush}" />
-                  <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                  <TextBlock Classes="muted caption"
                              Text="{Binding DetailText}" />
                 </StackPanel>
               </Grid>

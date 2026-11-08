@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Document behavior and constraints; omit obvious member and parameter descriptions. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
   <!-- Everything that needs a Game Pack: loading, overlays, sorting, installing, Studio, GameBanana. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Http" />
@@ -8,6 +13,35 @@
 
   <ItemGroup>
     <ProjectReference Include="../Xxsm.Core/Xxsm.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Namespaces used throughout this project. -->
+  <ItemGroup>
+    <Using Include="Serilog" />
+    <Using Include="Xxsm.Core" />
+    <Using Include="Xxsm.Core.Io" />
+    <Using Include="Xxsm.Core.Mods" />
+    <Using Include="Xxsm.Packs.Merge" />
+    <Using Include="Xxsm.Packs.Model" />
+    <Using Include="System.Globalization" />
+    <Using Include="System.Security.Cryptography" />
+    <Using Include="System.Text" />
+    <Using Include="System.Text.Json" />
+    <Using Include="System.Text.Json.Serialization" />
+    <Using Include="Xxsm.Core.Archives" />
+    <Using Include="Xxsm.Core.Diagnostics" />
+    <Using Include="Xxsm.Core.GameBanana" />
+    <Using Include="Xxsm.Core.Hashes" />
+    <Using Include="Xxsm.Core.Settings" />
+    <Using Include="Xxsm.Core.Text" />
+    <Using Include="Xxsm.Packs.Characters" />
+    <Using Include="Xxsm.Packs.Downloads" />
+    <Using Include="Xxsm.Packs.Installation" />
+    <Using Include="Xxsm.Packs.Loading" />
+    <Using Include="Xxsm.Packs.Overlays" />
+    <Using Include="Xxsm.Packs.Registry" />
+    <Using Include="Xxsm.Packs.Serialization" />
+    <Using Include="Xxsm.Packs.Sorting" />
   </ItemGroup>
 
 </Project>

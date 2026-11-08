@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>A game's icon, drawn beside its name (<see cref="ViewModels.GameIconViewModel"/>).</summary>

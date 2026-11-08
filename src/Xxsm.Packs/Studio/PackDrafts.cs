@@ -1,9 +1,3 @@
-using System.Globalization;
-using Xxsm.Core;
-using Xxsm.Packs.Characters;
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Studio;
 
 /// <summary>What the new-game wizard collects. Only a name is required.</summary>

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Packs.Registry;
 
 /// <summary>A registry's <c>index.json</c>: the Game Packs it offers and every version of each.</summary>

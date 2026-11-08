@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Packs.Model;
 
 /// <summary><c>manifest.json</c>: what the pack is, where its data came from, which clients can read it.</summary>

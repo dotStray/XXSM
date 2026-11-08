@@ -1,6 +1,3 @@
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Merge;
 
 /// <summary>Everything known about one game: the pack, the user's overlay, and the merged view.</summary>

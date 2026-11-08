@@ -1,7 +1,3 @@
-using System.Globalization;
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One game's packs, as the setup flow and the Game Packs page both show them.</summary>

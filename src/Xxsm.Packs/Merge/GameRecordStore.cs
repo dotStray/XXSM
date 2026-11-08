@@ -1,8 +1,4 @@
-using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
 
 namespace Xxsm.Packs.Merge;
 

@@ -1,9 +1,3 @@
-using System.Text.Json;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Registry;
 
 /// <summary>The default <see cref="IPackPreferencesStore"/>: one JSON file in the config directory.</summary>
@@ -11,15 +5,13 @@ public sealed class PackPreferencesStore(IAppPaths paths, ILogger logger) : IPac
 {
     /// <summary>The file name, beside <c>settings.json</c> rather than inside it.</summary>
     public const string FileName = "packs.json";
-
-    private readonly IAppPaths _paths = paths;
     private readonly ILogger _logger = logger.ForContext<PackPreferencesStore>();
 
     // One read-change-write at a time within this program; FileLock takes turns with the other.
     private readonly KeyedAsyncLock _turns = new();
 
     /// <inheritdoc />
-    public string PreferencesPath => Path.Combine(_paths.ConfigDirectory, FileName);
+    public string PreferencesPath => Path.Combine(paths.ConfigDirectory, FileName);
 
     /// <inheritdoc />
     public async Task<PackPreferences> ReadAsync(CancellationToken cancellationToken = default)
@@ -69,7 +61,7 @@ public sealed class PackPreferencesStore(IAppPaths paths, ILogger logger) : IPac
 
         try
         {
-            Directory.CreateDirectory(_paths.ConfigDirectory);
+            Directory.CreateDirectory(paths.ConfigDirectory);
 
             var json = JsonSerializer.Serialize(preferences, PackJsonContext.Default.PackPreferences);
 
@@ -130,7 +122,7 @@ public sealed class PackPreferencesStore(IAppPaths paths, ILogger logger) : IPac
     /// <summary>The turn with the command line or the application, whichever this is not.</summary>
     private async Task<IDisposable> HoldFileAsync(CancellationToken cancellationToken)
     {
-        var lockPath = Path.Combine(_paths.StateDirectory, "locks", "packs.lock");
+        var lockPath = Path.Combine(paths.StateDirectory, "locks", "packs.lock");
 
         try
         {

@@ -1,6 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One row in the character detail view's mod grid.</summary>

@@ -1,6 +1,3 @@
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Core.Profiles;
 
 /// <summary>Saves, lists and applies profiles: named sets of switched-on mods, kept per Mods folder.</summary>

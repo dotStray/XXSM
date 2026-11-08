@@ -1,7 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Studio;
 
 /// <summary>A Game Pack being authored in Pack Studio: its files, every row kept, plus Studio's notes.</summary>

@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Packs.Model;
 
 /// <summary>The user's local edits, merged over a Game Pack at load. Unknown keys are kept on rewrite.</summary>

@@ -1,11 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Settings;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Desktop.ViewModels.FirstRun;
 
 /// <summary>Which part of the first-run flow is on screen.</summary>
@@ -37,16 +29,8 @@ public sealed partial class FirstRunViewModel(
     IUiDispatcher ui,
     Func<Task> completed) : ViewModelBase
 {
-    private readonly IGameIconProvider _icons = icons;
-    private readonly IUiDispatcher _ui = ui;
-    private readonly IPackService _packs = packs;
     private readonly IAppSettingsStore _settings = settings;
     private readonly IModsFolderProbe _probe = probe;
-    private readonly IStoragePicker _folders = folders;
-    private readonly INotificationService _notifications = notifications;
-    private readonly ViewModelWorkRunner _runner = runner;
-    private readonly ITextCatalogue _text = text;
-    private readonly Func<Task> _completed = completed;
 
     /// <summary>The step on screen.</summary>
     [ObservableProperty]
@@ -119,15 +103,15 @@ public sealed partial class FirstRunViewModel(
     /// <summary>The step's own title; only the welcome step says "Welcome to XXSM".</summary>
     public string Heading => Step switch
     {
-        FirstRunStep.Welcome => _text[nameof(Strings.FirstRun_Welcome_Heading)],
-        FirstRunStep.Pack => _text[nameof(Strings.FirstRun_Pack_Heading)],
-        FirstRunStep.ModsFolder => _text[nameof(Strings.FirstRun_Mods_Heading)],
-        FirstRunStep.Done => _text[nameof(Strings.FirstRun_Done_Heading)],
-        _ => _text[nameof(Strings.FirstRun_Title)],
+        FirstRunStep.Welcome => text[nameof(Strings.FirstRun_Welcome_Heading)],
+        FirstRunStep.Pack => text[nameof(Strings.FirstRun_Pack_Heading)],
+        FirstRunStep.ModsFolder => text[nameof(Strings.FirstRun_Mods_Heading)],
+        FirstRunStep.Done => text[nameof(Strings.FirstRun_Done_Heading)],
+        _ => text[nameof(Strings.FirstRun_Title)],
     };
 
     /// <summary>"Step 2 of 4".</summary>
-    public string StepText => _text.Format(nameof(Strings.FirstRun_Step), (int)Step + 1, 4);
+    public string StepText => text.Format(nameof(Strings.FirstRun_Step), (int)Step + 1, 4);
 
     /// <summary>Whether Back does anything.</summary>
     public bool CanGoBack => Step > FirstRunStep.Welcome;
@@ -174,23 +158,23 @@ public sealed partial class FirstRunViewModel(
         }
 
         IsBusy = true;
-        BusyMessage = _text.Format(nameof(Strings.Packs_Working_Game), choice.DisplayName);
-        choice.ShowProgress(new PackInstallProgress(PackInstallStage.Downloading, 0, null), _text);
+        BusyMessage = text.Format(nameof(Strings.Packs_Working_Game), choice.DisplayName);
+        choice.ShowProgress(new PackInstallProgress(PackInstallStage.Downloading, 0, null), text);
 
         return Run(async ct =>
         {
             try
             {
-                var result = await _packs
-                    .InstallAsync(choice.GameId, progress: choice.ProgressOn(_ui, _text), cancellationToken: ct)
+                var result = await packs
+                    .InstallAsync(choice.GameId, progress: choice.ProgressOn(ui, text), cancellationToken: ct)
                     .ConfigureAwait(true);
 
                 InstalledGameId = result.GameId;
 
                 InstalledPackSummary =
-                    _text.Format(nameof(Strings.FirstRun_Pack_Installed), choice.DisplayName, PackVersionText.Display(result.PackVersion));
+                    text.Format(nameof(Strings.FirstRun_Pack_Installed), choice.DisplayName, PackVersionText.Display(result.PackVersion));
 
-                _notifications.Add(
+                notifications.Add(
                     NotificationSeverity.Information,
                     choice.DisplayName,
                     InstalledPackSummary);
@@ -219,8 +203,8 @@ public sealed partial class FirstRunViewModel(
         // The games' Mods folders usually sit side by side, so the second opens next to the first.
         var startAt = game.ModsDirectory ?? GameFolders.FirstOrDefault(other => other.HasModsDirectory)?.ModsDirectory;
 
-        var chosen = await _folders
-            .PickFolderAsync(_text.Format(nameof(Strings.FirstRun_Mods_PickerTitle), game.DisplayName), startAt, ActivationToken)
+        var chosen = await folders
+            .PickFolderAsync(text.Format(nameof(Strings.FirstRun_Mods_PickerTitle), game.DisplayName), startAt, ActivationToken)
             .ConfigureAwait(true);
 
         if (chosen is not { Length: > 0 })
@@ -253,19 +237,14 @@ public sealed partial class FirstRunViewModel(
         var settings = await _settings.ReadAsync(ct).ConfigureAwait(true);
         var before = GameFolders.ToDictionary(game => game.GameId, StringComparer.OrdinalIgnoreCase);
 
-        GameFolders.Clear();
-
-        foreach (var pack in Packs.Where(pack => pack.IsInstalled))
-        {
-            GameFolders.Add(new FirstRunGameFolderViewModel(
+        CollectionItems.Replace(GameFolders, () => Packs.Where(pack => pack.IsInstalled), pack => new FirstRunGameFolderViewModel(
                 pack.GameId,
                 pack.DisplayName,
-                _icons.Installed(pack.GameId, pack.DisplayName),
+                icons.Installed(pack.GameId, pack.DisplayName),
                 settings.ForGame(pack.GameId).ModsDirectory)
-            {
-                Note = before.TryGetValue(pack.GameId, out var earlier) ? earlier.Note : null,
-            });
-        }
+        {
+            Note = before.TryGetValue(pack.GameId, out var earlier) ? earlier.Note : null,
+        });
 
         OnPropertyChanged(nameof(HasGameFolders));
     });
@@ -291,23 +270,18 @@ public sealed partial class FirstRunViewModel(
     internal Task LoadPacksAsync()
     {
         IsBusy = true;
-        BusyMessage = _text[nameof(Strings.FirstRun_Pack_Loading)];
+        BusyMessage = text[nameof(Strings.FirstRun_Pack_Loading)];
 
         return Run(async ct =>
         {
             try
             {
-                var catalog = await _packs.GetCatalogAsync(cancellationToken: ct).ConfigureAwait(true);
+                var catalog = await packs.GetCatalogAsync(cancellationToken: ct).ConfigureAwait(true);
 
-                Packs.Clear();
-
-                foreach (var entry in catalog.Entries)
+                CollectionItems.Replace(Packs, () => catalog.Entries, entry => new PackChoiceViewModel(entry, text)
                 {
-                    Packs.Add(new PackChoiceViewModel(entry, _text)
-                    {
-                        Icon = _icons.Installed(entry.GameId, entry.DisplayName),
-                    });
-                }
+                    Icon = icons.Installed(entry.GameId, entry.DisplayName),
+                });
 
                 SelectedPack = Packs.FirstOrDefault(pack => pack.CanInstall) ?? Packs.FirstOrDefault();
 
@@ -317,7 +291,7 @@ public sealed partial class FirstRunViewModel(
 
                 foreach (var failure in catalog.Failures)
                 {
-                    _notifications.Add(
+                    notifications.Add(
                         NotificationSeverity.Warning, failure.Registry, failure.Message);
                 }
 
@@ -362,14 +336,14 @@ public sealed partial class FirstRunViewModel(
 
             if (AutoUpdatePacks)
             {
-                await _packs.SetAutoUpdateAsync(true, ct).ConfigureAwait(true);
+                await packs.SetAutoUpdateAsync(true, ct).ConfigureAwait(true);
             }
         }).ConfigureAwait(true);
 
         // Runs even when the write failed, so a settings file cannot trap the user in setup.
-        await _completed().ConfigureAwait(true);
+        await completed().ConfigureAwait(true);
     }
 
     private Task<bool> Run(Func<CancellationToken, Task> work) =>
-        _runner.RunAsync(_text[nameof(Strings.FirstRun_Title)], work, ActivationToken);
+        runner.RunAsync(text[nameof(Strings.FirstRun_Title)], work, ActivationToken);
 }

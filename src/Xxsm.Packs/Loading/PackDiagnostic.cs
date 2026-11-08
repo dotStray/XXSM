@@ -1,5 +1,3 @@
-using Xxsm.Core.Diagnostics;
-
 namespace Xxsm.Packs.Loading;
 
 /// <summary>One problem found while loading a pack, in plain language and pointing at what it describes.</summary>

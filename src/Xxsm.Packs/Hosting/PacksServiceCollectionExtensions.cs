@@ -1,21 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.GameBanana;
-using Xxsm.Packs.Characters;
-using Xxsm.Packs.Downloads;
 using Xxsm.Packs.GameBanana;
 using Xxsm.Packs.Importing;
-using Xxsm.Packs.Installation;
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Overlays;
 using Xxsm.Packs.Pictures;
 using Xxsm.Packs.Portraits;
 using Xxsm.Packs.Randomising;
-using Xxsm.Packs.Registry;
-using Xxsm.Packs.Sorting;
 using Xxsm.Packs.Studio;
 using Xxsm.Packs.Updates;
 

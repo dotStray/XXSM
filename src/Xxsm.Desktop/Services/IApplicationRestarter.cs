@@ -10,8 +10,7 @@ public interface IApplicationRestarter
 /// <summary>The real restarter, over the application object's own restart.</summary>
 public sealed class ApplicationRestarter(Action restart) : IApplicationRestarter
 {
-    private readonly Action _restart = restart;
 
     /// <inheritdoc />
-    public void Restart() => _restart();
+    public void Restart() => restart();
 }

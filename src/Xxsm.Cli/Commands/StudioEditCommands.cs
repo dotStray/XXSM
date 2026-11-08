@@ -1,12 +1,6 @@
-using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core;
-using Xxsm.Core.Text;
 using Xxsm.Packs.Characters;
 using Xxsm.Packs.Hashes;
 using Xxsm.Packs.Model;
-using Xxsm.Packs.Studio;
 
 namespace Xxsm.Cli.Commands;
 
@@ -40,7 +34,7 @@ internal static class StudioEditCommands
         Func<ServiceProvider, PackDraft, CancellationToken, Task<(PackDraft Draft, IReadOnlyList<string> Changed, IReadOnlyList<string> Notes)>> edit,
         CancellationToken cancellationToken)
     {
-        await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
+        await using var provider = CliHost.Build(parse);
         var draft = await StudioCommand.LoadAsync(provider, gameId, cancellationToken).ConfigureAwait(false);
         var (changed, names, notes) = await edit(provider, draft, cancellationToken).ConfigureAwait(false);
 
@@ -64,11 +58,13 @@ internal static class StudioEditCommands
     private static Command CreateAdd()
     {
         var game = StudioCommand.GameArgument();
-        var name = new Argument<string>("name") { Description = "The character's name. The only thing that is required." };
-        var internalName = new Option<string?>("--internal-name") { Description = "The id to use instead of one made from the name." };
-        var skinOf = new Option<string?>("--skin-of") { Description = "Make it an outfit of this character." };
-        var aliases = new Option<string[]>("--alias") { Description = "Another name for it. May be given more than once.", AllowMultipleArgumentsPerToken = true };
-        var notes = new Option<string?>("--notes") { Description = "Free-text notes." };
+        var name = CliOptions.Argument<string>("name", "The character's name. The only thing that is required.");
+        var internalName = CliOptions.Option<string?>("--internal-name",
+            "The id to use instead of one made from the name.");
+        var skinOf = CliOptions.Option<string?>("--skin-of", "Make it an outfit of this character.");
+        var aliases = CliOptions.Option<string[]>("--alias",
+            "Another name for it. May be given more than once.", multiple: true);
+        var notes = CliOptions.Option<string?>("--notes", "Free-text notes.");
 
         var command = new Command("add", "Add a character to a draft. Only a name is required.")
         {
@@ -101,17 +97,17 @@ internal static class StudioEditCommands
     {
         var game = StudioCommand.GameArgument();
         var names = Names();
-        var displayName = new Option<string?>("--name") { Description = "A new name. Only with one character." };
-        var attributes = new Option<string[]>("--attribute")
-        {
-            Description = "Set an attribute as ID=VALUE; separate several values with ',' or ';', or leave VALUE empty to clear it. May be given more than once.",
-            AllowMultipleArgumentsPerToken = true,
-        };
-        var aliasPrefix = new Option<string?>("--alias-prefix") { Description = "Add an alias: this, then each character's name." };
-        var aliasSuffix = new Option<string?>("--alias-suffix") { Description = "Add an alias: each character's name, then this." };
-        var hidden = new Option<bool?>("--hidden") { Description = "Hide them from the grid, or show them with --hidden false." };
-        var modFilesName = new Option<string?>("--mod-files-name") { Description = "The folder mods are filed in. Only with one character." };
-        var notes = new Option<string?>("--notes") { Description = "Free-text notes." };
+        var displayName = CliOptions.Option<string?>("--name", "A new name. Only with one character.");
+        var attributes = CliOptions.Option<string[]>("--attribute",
+            "Set an attribute as ID=VALUE; separate several values with ',' or ';', or leave VALUE empty to clear it. May be given more than once.", multiple: true);
+        var aliasPrefix = CliOptions.Option<string?>("--alias-prefix",
+            "Add an alias: this, then each character's name.");
+        var aliasSuffix = CliOptions.Option<string?>("--alias-suffix",
+            "Add an alias: each character's name, then this.");
+        var hidden = CliOptions.Option<bool?>("--hidden", "Hide them from the grid, or show them with --hidden false.");
+        var modFilesName = CliOptions.Option<string?>("--mod-files-name",
+            "The folder mods are filed in. Only with one character.");
+        var notes = CliOptions.Option<string?>("--notes", "Free-text notes.");
 
         var command = new Command("set", "Change characters' details. Several characters at once, like the table's bulk actions.")
         {
@@ -174,8 +170,9 @@ internal static class StudioEditCommands
     {
         var game = StudioCommand.GameArgument();
         var names = Names();
-        var skinOf = new Option<string?>("--skin-of") { Description = "Make them outfits of this character." };
-        var asBase = new Option<bool>("--base") { Description = "Make them characters in their own right, not outfits of anyone." };
+        var skinOf = CliOptions.Option<string?>("--skin-of", "Make them outfits of this character.");
+        var asBase = CliOptions.Option<bool>("--base",
+            "Make them characters in their own right, not outfits of anyone.");
 
         var command = new Command("link", "Make characters outfits of another, or undo a wrong link with --base.")
         {
@@ -203,7 +200,7 @@ internal static class StudioEditCommands
     private static Command CreateDefault()
     {
         var game = StudioCommand.GameArgument();
-        var name = new Argument<string>("character") { Description = "The outfit to make its family's default." };
+        var name = CliOptions.Argument<string>("character", "The outfit to make its family's default.");
 
         var command = new Command("default", "Make one outfit its family's default, used when a mod cannot be told apart.") { game, name };
 
@@ -218,8 +215,8 @@ internal static class StudioEditCommands
     private static Command CreateRename()
     {
         var game = StudioCommand.GameArgument();
-        var from = new Argument<string>("character") { Description = "The character's internal name now." };
-        var to = new Argument<string>("new-internal-name") { Description = "Its new internal name." };
+        var from = CliOptions.Argument<string>("character", "The character's internal name now.");
+        var to = CliOptions.Argument<string>("new-internal-name", "Its new internal name.");
 
         var command = new Command("rename", "Give a character a different internal name, keeping its hashes and outfits.") { game, from, to };
 
@@ -251,8 +248,8 @@ internal static class StudioEditCommands
     private static Command CreatePicture()
     {
         var game = StudioCommand.GameArgument();
-        var name = new Argument<string>("character") { Description = "The character." };
-        var file = new Argument<string>("file") { Description = "A PNG, JPEG or WebP picture. It is copied into the draft." };
+        var name = CliOptions.Argument<string>("character", "The character.");
+        var file = CliOptions.Argument<string>("file", "A PNG, JPEG or WebP picture. It is copied into the draft.");
 
         var command = new Command("picture", "Give a character a portrait from a picture file.") { game, name, file };
 
@@ -275,16 +272,13 @@ internal static class StudioEditCommands
     private static Command CreateHashes()
     {
         var game = StudioCommand.GameArgument();
-        var name = new Argument<string>("character") { Description = "The character." };
-        var paste = new Option<bool>("--paste")
-        {
-            Description = "Add the hashes in text read from standard input: an INI section, a hash.json, or one hash per line.",
-        };
-        var replace = new Option<bool>("--replace")
-        {
-            Description = "With --paste: the pasted hashes become the character's whole list, and any others are removed.",
-        };
-        var remove = new Option<string[]>("--remove") { Description = "A hash to remove. May be given more than once.", AllowMultipleArgumentsPerToken = true };
+        var name = CliOptions.Argument<string>("character", "The character.");
+        var paste = CliOptions.Option<bool>("--paste",
+            "Add the hashes in text read from standard input: an INI section, a hash.json, or one hash per line.");
+        var replace = CliOptions.Option<bool>("--replace",
+            "With --paste: the pasted hashes become the character's whole list, and any others are removed.");
+        var remove = CliOptions.Option<string[]>("--remove",
+            "A hash to remove. May be given more than once.", multiple: true);
 
         var command = new Command("hashes", "Add hashes to a character from pasted text, replace them all, or remove some.")
         {
@@ -341,14 +335,11 @@ internal static class StudioEditCommands
     public static Command CreateAttribute()
     {
         var setGame = StudioCommand.GameArgument();
-        var setId = new Argument<string>("attribute") { Description = "The attribute's id, such as element." };
-        var label = new Option<string?>("--label") { Description = "The name shown on its filter chip." };
-        var number = new Option<bool>("--number") { Description = "It holds a number, such as a rarity." };
-        var values = new Option<string[]>("--value")
-        {
-            Description = "One value it can have, as ID or ID=Label. May be given more than once.",
-            AllowMultipleArgumentsPerToken = true,
-        };
+        var setId = CliOptions.Argument<string>("attribute", "The attribute's id, such as element.");
+        var label = CliOptions.Option<string?>("--label", "The name shown on its filter chip.");
+        var number = CliOptions.Option<bool>("--number", "It holds a number, such as a rarity.");
+        var values = CliOptions.Option<string[]>("--value",
+            "One value it can have, as ID or ID=Label. May be given more than once.", multiple: true);
 
         var set = new Command("set", "Add an attribute to the game, or replace one. The grid's filter chips come from these.")
         {
@@ -372,7 +363,7 @@ internal static class StudioEditCommands
         }, cancellationToken));
 
         var removeGame = StudioCommand.GameArgument();
-        var removeId = new Argument<string>("attribute") { Description = "The attribute's id." };
+        var removeId = CliOptions.Argument<string>("attribute", "The attribute's id.");
         var remove = new Command("remove", "Remove an attribute from the game and from every character.") { removeGame, removeId };
 
         remove.SetAction((parse, cancellationToken) => EditAsync(parse, parse.GetValue(removeGame)!, (_, draft, _) =>
@@ -381,11 +372,8 @@ internal static class StudioEditCommands
             cancellationToken));
 
         var orderGame = StudioCommand.GameArgument();
-        var orderIds = new Argument<string[]>("attributes")
-        {
-            Description = "Attribute ids in the order wanted. Any not named keep their order after these.",
-            Arity = ArgumentArity.OneOrMore,
-        };
+        var orderIds = CliOptions.Argument<string[]>("attributes",
+            "Attribute ids in the order wanted. Any not named keep their order after these.", arity: ArgumentArity.OneOrMore);
         var order = new Command(
             "order",
             "Put the game's attributes in a new order: the order of the grid's filter rows and the table's columns.")
@@ -401,8 +389,9 @@ internal static class StudioEditCommands
         }, cancellationToken));
 
         var addGame = StudioCommand.GameArgument();
-        var addId = new Argument<string>("attribute") { Description = "The attribute's id, such as element." };
-        var addValue = new Argument<string>("value") { Description = "The value's id, such as plasma. Give it a label later with 'set'." };
+        var addId = CliOptions.Argument<string>("attribute", "The attribute's id, such as element.");
+        var addValue = CliOptions.Argument<string>("value",
+            "The value's id, such as plasma. Give it a label later with 'set'.");
         var addValueCommand = new Command(
             "add-value",
             "Add one value to an attribute's list, keeping the others: the fix for a character set to a value its attribute does not list.")
@@ -427,11 +416,12 @@ internal static class StudioEditCommands
     public static Command CreateGame()
     {
         var game = StudioCommand.GameArgument();
-        var name = new Option<string?>("--name") { Description = "The game's name." };
-        var shortName = new Option<string?>("--short-name") { Description = "A short form of the name." };
-        var importer = new Option<string?>("--importer") { Description = "The folder name XXMI uses for this game." };
-        var icon = new Option<string?>("--icon") { Description = "A PNG, JPEG or WebP picture for the game's icon. It is copied into the draft." };
-        var mods = new Option<string?>("--mods") { Description = "The game's Mods folder, which 'xxsm studio try' uses." };
+        var name = CliOptions.Option<string?>("--name", "The game's name.");
+        var shortName = CliOptions.Option<string?>("--short-name", "A short form of the name.");
+        var importer = CliOptions.Option<string?>("--importer", "The folder name XXMI uses for this game.");
+        var icon = CliOptions.Option<string?>("--icon",
+            "A PNG, JPEG or WebP picture for the game's icon. It is copied into the draft.");
+        var mods = CliOptions.Option<string?>("--mods", "The game's Mods folder, which 'xxsm studio try' uses.");
 
         var command = new Command("game", "Change the game's own details.") { game, name, shortName, importer, icon, mods };
 

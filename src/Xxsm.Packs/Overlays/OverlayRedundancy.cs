@@ -1,10 +1,3 @@
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Characters;
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Model;
 using Xxsm.Packs.Studio;
 
 namespace Xxsm.Packs.Overlays;
@@ -68,9 +61,6 @@ public sealed class OverlayRedundancy(
     IGameDataService gameData,
     ILogger logger) : IOverlayRedundancy
 {
-    private readonly IGamePackLoader _loader = loader;
-    private readonly IOverlayStore _overlays = overlays;
-    private readonly IGameDataService _gameData = gameData;
     private readonly ILogger _logger = logger.ForContext<OverlayRedundancy>();
 
     /// <inheritdoc />
@@ -103,7 +93,7 @@ public sealed class OverlayRedundancy(
 
         var pack = await LoadPackAsync(gameId, packDirectory, cancellationToken).ConfigureAwait(false);
 
-        var (cleared, kept) = await _overlays.UpdateAsync(
+        var (cleared, kept) = await overlays.UpdateAsync(
             gameId,
             overlay =>
             {
@@ -147,7 +137,7 @@ public sealed class OverlayRedundancy(
                 pack.PackVersion);
         }
 
-        return new OverlayClearResult(cleared, kept, _overlays.GetBackupPath(gameId));
+        return new OverlayClearResult(cleared, kept, overlays.GetBackupPath(gameId));
     }
 
     private async Task<(GamePack Pack, PackOverlay Overlay)> LoadAsync(
@@ -156,7 +146,7 @@ public sealed class OverlayRedundancy(
         CancellationToken cancellationToken)
     {
         var pack = await LoadPackAsync(gameId, packDirectory, cancellationToken).ConfigureAwait(false);
-        var overlay = await _overlays.ReadAsync(gameId, cancellationToken).ConfigureAwait(false);
+        var overlay = await overlays.ReadAsync(gameId, cancellationToken).ConfigureAwait(false);
         return (pack, overlay);
     }
 
@@ -168,7 +158,7 @@ public sealed class OverlayRedundancy(
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
         ArgumentException.ThrowIfNullOrWhiteSpace(packDirectory);
 
-        var pack = await _loader.LoadAsync(packDirectory, cancellationToken).ConfigureAwait(false);
+        var pack = await loader.LoadAsync(packDirectory, cancellationToken).ConfigureAwait(false);
 
         if (!PathComparer.AreNamesEqual(pack.GameId, gameId))
         {
@@ -185,7 +175,7 @@ public sealed class OverlayRedundancy(
         PackOverlay overlay,
         CancellationToken cancellationToken)
     {
-        var withAll = _gameData.Merge(gameId, pack, overlay);
+        var withAll = gameData.Merge(gameId, pack, overlay);
         var redundant = new List<RedundantCorrection>();
 
         foreach (var key in OverlayPromotion.OverlayKeys(overlay))
@@ -198,7 +188,7 @@ public sealed class OverlayRedundancy(
             }
 
             var withIt = withAll.Find(key);
-            var withoutIt = _gameData.Merge(gameId, pack, Without(overlay, key)).Find(key);
+            var withoutIt = gameData.Merge(gameId, pack, Without(overlay, key)).Find(key);
 
             if (withIt is null || withoutIt is null || MergedVariantDifferences.Between(withIt, withoutIt).Count > 0)
             {

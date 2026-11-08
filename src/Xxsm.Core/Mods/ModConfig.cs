@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Xxsm.Core.GameBanana;
 
 namespace Xxsm.Core.Mods;

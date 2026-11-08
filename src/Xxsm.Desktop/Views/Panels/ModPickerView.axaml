@@ -10,7 +10,7 @@
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
       <TextBlock Classes="subheading" TextTrimming="CharacterEllipsis" Text="{Binding Heading}" />
-      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Body}" />
+      <TextBlock Classes="muted hint" Text="{Binding Body}" />
       <TextBox Text="{Binding SearchText}" IsVisible="{Binding !HasNoCandidates}"
                PlaceholderText="{DynamicResource Text.ProfileMods_SearchAll}"
                AutomationProperties.Name="{DynamicResource Text.ProfileMods_SearchAll}" />
@@ -31,9 +31,9 @@
     </Grid>
 
     <Panel>
-      <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasNoCandidates}"
+      <TextBlock Classes="muted" IsVisible="{Binding HasNoCandidates}"
                  Text="{Binding NothingText}" />
-      <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasNoMatches}"
+      <TextBlock Classes="muted" IsVisible="{Binding HasNoMatches}"
                  Text="{DynamicResource Text.ProfileMods_NoMatches}" />
       <ScrollViewer>
         <ItemsControl ItemsSource="{Binding Tiles}">

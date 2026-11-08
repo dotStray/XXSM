@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Packs.Model;
 
 /// <summary>Which 3DMigoto field a hash came from, which decides its weight in scoring.</summary>

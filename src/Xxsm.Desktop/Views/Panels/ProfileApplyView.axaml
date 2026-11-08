@@ -12,7 +12,7 @@
 
       <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
         <TextBlock Classes="subheading" TextWrapping="Wrap" Text="{Binding Heading}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Body}" />
+        <TextBlock Classes="muted" Text="{Binding Body}" />
       </StackPanel>
 
       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right"
@@ -27,7 +27,7 @@
       <ScrollViewer>
         <StackPanel Spacing="14">
 
-          <TextBlock Classes="muted" TextWrapping="Wrap"
+          <TextBlock Classes="muted"
                      IsVisible="{Binding NothingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                      Text="{Binding NothingText}" />
 
@@ -67,7 +67,7 @@
           <ItemsControl ItemsSource="{Binding Copies}" IsVisible="{Binding HasCopies}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding}" />
+                <TextBlock Classes="muted hint" Text="{Binding}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

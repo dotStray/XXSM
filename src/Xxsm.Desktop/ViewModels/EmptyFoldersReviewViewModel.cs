@@ -1,15 +1,8 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One character folder with no mods, and whether it will be deleted.</summary>
 public sealed partial class EmptyFolderRowViewModel(VariantFolder folder, ITextCatalogue text) : ObservableObject
 {
-    private readonly ITextCatalogue _text = text;
 
     /// <summary>The folder.</summary>
     public VariantFolder Folder { get; } = folder;
@@ -23,17 +16,15 @@ public sealed partial class EmptyFolderRowViewModel(VariantFolder folder, ITextC
 
     /// <summary>Whether anything else is inside it, which would go to the trash with it.</summary>
     public string DetailText => Folder.OtherEntryCount == 0
-        ? _text[nameof(Strings.EmptyFolders_Nothing)]
-        : _text.Format(nameof(Strings.EmptyFolders_Holds), _text.Items(Folder.OtherEntryCount));
+        ? text[nameof(Strings.EmptyFolders_Nothing)]
+        : text.Format(nameof(Strings.EmptyFolders_Holds), text.Items(Folder.OtherEntryCount));
 }
 
 /// <summary>Deletes several empty character folders at once, each ticked; nothing until the button.</summary>
 public sealed partial class EmptyFoldersReviewViewModel(
     ITextCatalogue text,
-    Func<IReadOnlyList<VariantFolder>, Task> delete) : ObservableObject
+    Func<IReadOnlyList<VariantFolder>, Task> delete) : ObservableState
 {
-    private readonly ITextCatalogue _text = text;
-    private readonly Func<IReadOnlyList<VariantFolder>, Task> _delete = delete;
 
     /// <summary>Whether the window is on screen.</summary>
     [ObservableProperty]
@@ -46,7 +37,7 @@ public sealed partial class EmptyFoldersReviewViewModel(
     public int SelectedCount => Rows.Count(row => row.IsSelected);
 
     /// <summary>What the button that deletes them says.</summary>
-    public string ApplyText => _text.Format(nameof(Strings.EmptyFolders_Apply), _text.Folders(SelectedCount));
+    public string ApplyText => text.Format(nameof(Strings.EmptyFolders_Apply), text.Folders(SelectedCount));
 
     /// <summary>Whether anything is ticked.</summary>
     public bool CanApply => SelectedCount > 0;
@@ -61,7 +52,7 @@ public sealed partial class EmptyFoldersReviewViewModel(
 
         foreach (var folder in folders)
         {
-            var row = new EmptyFolderRowViewModel(folder, _text);
+            var row = new EmptyFolderRowViewModel(folder, text);
             row.PropertyChanged += OnRowChanged;
             Rows.Add(row);
         }
@@ -91,7 +82,7 @@ public sealed partial class EmptyFoldersReviewViewModel(
         }
 
         Close();
-        return _delete(chosen);
+        return delete(chosen);
     }
 
     /// <summary>Ticks every row.</summary>
@@ -128,10 +119,5 @@ public sealed partial class EmptyFoldersReviewViewModel(
         }
     }
 
-    private void RaiseCounts()
-    {
-        OnPropertyChanged(nameof(SelectedCount));
-        OnPropertyChanged(nameof(ApplyText));
-        OnPropertyChanged(nameof(CanApply));
-    }
+    private void RaiseCounts() => OnPropertiesChanged(nameof(SelectedCount), nameof(ApplyText), nameof(CanApply));
 }

@@ -1,5 +1,3 @@
-using Xxsm.Core;
-
 namespace Xxsm.Packs.Registry;
 
 /// <summary>A registry could not be reached, or what it returned could not be used.</summary>

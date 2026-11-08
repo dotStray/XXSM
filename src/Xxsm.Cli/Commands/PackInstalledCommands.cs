@@ -1,9 +1,3 @@
-using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Installation;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary><c>xxsm pack use | remove | restore</c>: the installed versions of a game's pack, by hand.</summary>
@@ -12,20 +6,17 @@ internal static class PackInstalledCommands
     /// <summary>Builds <c>xxsm pack use</c>.</summary>
     public static Command CreateUse()
     {
-        var game = new Argument<string>("game") { Description = "The game id." };
-        var version = new Argument<string>("version") { Description = "An installed version of its pack." };
+        var game = CliOptions.Argument<string>("game", "The game id.");
+        var version = CliOptions.Argument<string>("version", "An installed version of its pack.");
 
-        var command = new Command(
+        return new Command(
             "use",
             "Make one installed version of a game's pack the one in use. The newest follows updates; an older one is held there.")
         {
             game,
             version,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var gameId = parse.GetValue(game)!;
             var wanted = parse.GetValue(version)!;
 
@@ -43,24 +34,18 @@ internal static class PackInstalledCommands
 
             return 0;
         });
-
-        return command;
     }
 
     /// <summary>Builds <c>xxsm pack remove</c>.</summary>
     public static Command CreateRemove()
     {
-        var game = new Argument<string>("game") { Description = "The game id." };
+        var game = CliOptions.Argument<string>("game", "The game id.");
 
-        var version = new Option<string?>("--version")
-        {
-            Description = "Remove this one installed version only. Without it, every version goes.",
-        };
+        var version = CliOptions.Option<string?>("--version",
+            "Remove this one installed version only. Without it, every version goes.");
 
-        var withCorrections = new Option<bool>("--with-corrections")
-        {
-            Description = "Also remove your own corrections and characters for the game. Kept otherwise.",
-        };
+        var withCorrections = CliOptions.Option<bool>("--with-corrections",
+            "Also remove your own corrections and characters for the game. Kept otherwise.");
 
         var command = new Command(
             "remove",
@@ -79,9 +64,8 @@ internal static class PackInstalledCommands
             }
         });
 
-        command.SetAction(async (parse, cancellationToken) =>
+        command.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var installed = provider.GetRequiredService<IInstalledPacks>();
             var gameId = parse.GetValue(game)!;
 
@@ -119,22 +103,19 @@ internal static class PackInstalledCommands
     /// <summary>Builds <c>xxsm pack keep</c>: the Game Packs page's <em>Keep</em> box.</summary>
     public static Command CreateKeep()
     {
-        var game = new Argument<string>("game") { Description = "The game id." };
-        var version = new Argument<string>("version") { Description = "An installed version of its pack." };
-        var off = new Option<bool>("--off") { Description = "Take the mark off, so the version goes once it is old." };
+        var game = CliOptions.Argument<string>("game", "The game id.");
+        var version = CliOptions.Argument<string>("version", "An installed version of its pack.");
+        var off = CliOptions.Option<bool>("--off", "Take the mark off, so the version goes once it is old.");
 
-        var command = new Command(
+        return new Command(
             "keep",
             "Mark an installed version to keep, so it is never removed for being old. 'xxsm pack prune' removes the rest.")
         {
             game,
             version,
             off,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var gameId = parse.GetValue(game)!;
             var wanted = parse.GetValue(version)!;
             var keep = !parse.GetValue(off);
@@ -153,17 +134,15 @@ internal static class PackInstalledCommands
 
             return 0;
         });
-
-        return command;
     }
 
     /// <summary>Builds <c>xxsm pack prune</c>: what the app does at start-up and after an install.</summary>
     public static Command CreatePrune()
     {
-        var game = new Option<string?>("--game") { Description = "Only this game. Without it, every game." };
-        var dryRun = new Option<bool>("--dry-run") { Description = "List the versions that would go, and move nothing." };
+        var game = CliOptions.Option<string?>("--game", "Only this game. Without it, every game.");
+        var dryRun = CliOptions.Option<bool>("--dry-run", "List the versions that would go, and move nothing.");
 
-        var command = new Command(
+        return new Command(
             "prune",
             "Move old installed versions to the trash: those a newer version replaced more than the days in packs.json " +
             "(removeOldVersionsAfterDays, 30 unless set; 0 keeps them all) ago. The version in use, the newest and kept ones stay. " +
@@ -171,11 +150,8 @@ internal static class PackInstalledCommands
         {
             game,
             dryRun,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var installed = provider.GetRequiredService<IInstalledPacks>();
             var gameId = parse.GetValue(game);
 
@@ -248,27 +224,19 @@ internal static class PackInstalledCommands
 
             return failures == 0 ? 0 : 1;
         });
-
-        return command;
     }
 
     /// <summary>Builds <c>xxsm pack restore</c>.</summary>
     public static Command CreateRestore()
     {
-        var record = new Argument<string>("record")
-        {
-            Description = "The record that 'xxsm pack remove' reported.",
-        };
+        var record = CliOptions.Argument<string>("record", "The record that 'xxsm pack remove' reported.");
 
-        var command = new Command(
+        return new Command(
             "restore", "Put back a pack removed with 'xxsm pack remove'. Never goes over anything installed since.")
         {
             record,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var installed = provider.GetRequiredService<IInstalledPacks>();
 
             var removal = await installed.ReadRemovalAsync(parse.GetValue(record)!, cancellationToken).ConfigureAwait(false);
@@ -279,7 +247,7 @@ internal static class PackInstalledCommands
                 return CliJson.Write(new PackRestoreReport(
                     result.GameId,
                     result.Restored,
-                    [.. result.Skipped.Select(s => new PackRestoreSkipReport(s.Path, s.Reason))],
+                    [.. result.Skipped.Select(s => new SkipReport(s.Path, s.Reason))],
                     result.IsComplete), result.IsComplete ? 0 : 1);
             }
 
@@ -291,7 +259,5 @@ internal static class PackInstalledCommands
 
             return result.IsComplete ? 0 : 1;
         });
-
-        return command;
     }
 }

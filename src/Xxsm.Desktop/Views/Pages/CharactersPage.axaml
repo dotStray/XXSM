@@ -56,7 +56,7 @@
                 <MenuItem.Header>
                   <StackPanel Spacing="1" MaxWidth="340">
                     <TextBlock Text="{DynamicResource Text.ModInstall_AddFromGameBanana}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{DynamicResource Text.ModInstall_AddFromGameBanana_Hint}" />
                   </StackPanel>
                 </MenuItem.Header>
@@ -80,7 +80,7 @@
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
           <!-- Sort by, as the character page has it: the field in force, and its direction beside it. -->
-          <Button Classes="toolbarMenu" VerticalAlignment="Center"
+          <Button Classes="toolbarMenu"
                   ToolTip.Tip="{DynamicResource Text.Characters_Sort_Label}"
                   AutomationProperties.Name="{DynamicResource Text.Characters_Sort_Label}">
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -320,7 +320,7 @@
                               AutomationProperties.Name="{DynamicResource Text.Characters_Badge_Update}" />
 
                         <!-- In grouped mode a tile stands for a family. -->
-                        <TextBlock Classes="muted" FontSize="11" VerticalAlignment="Center"
+                        <TextBlock Classes="muted caption" VerticalAlignment="Center"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                    IsVisible="{Binding HasSkins}"
                                    Text="{Binding SkinCountText}" />
@@ -357,7 +357,7 @@
     <panels:CharacterManagerView DataContext="{Binding CharacterManager}" />
 
     <!-- Says what a drop will do while something is over the grid. -->
-    <Border Classes="card notice" VerticalAlignment="Top"
+    <Border Classes="card notice"
             IsVisible="{Binding IsDragOver}">
       <TextBlock Classes="muted" HorizontalAlignment="Center"
                  Text="{DynamicResource Text.Characters_Drop_Hint}" />

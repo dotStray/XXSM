@@ -1,9 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Studio;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>Where a Studio draft's latest change is, relative to the disk.</summary>
@@ -23,7 +17,7 @@ public enum StudioSaveState
 }
 
 /// <summary>One open Pack Studio draft: its latest state, Undo and Redo, saved a second after a change.</summary>
-public sealed partial class StudioDraftSession : ObservableObject, IDisposable
+public sealed partial class StudioDraftSession : ObservableState, IDisposable
 {
     /// <summary>How long after the last change the draft is written.</summary>
     public static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(1);
@@ -98,8 +92,7 @@ public sealed partial class StudioDraftSession : ObservableObject, IDisposable
         {
             if (SetProperty(ref _saveState, value))
             {
-                OnPropertyChanged(nameof(StatusText));
-                OnPropertyChanged(nameof(HasFailed));
+                OnPropertiesChanged(nameof(StatusText), nameof(HasFailed));
             }
         }
     }
@@ -216,8 +209,7 @@ public sealed partial class StudioDraftSession : ObservableObject, IDisposable
     {
         Current = draft;
 
-        OnPropertyChanged(nameof(CanUndo));
-        OnPropertyChanged(nameof(CanRedo));
+        OnPropertiesChanged(nameof(CanUndo), nameof(CanRedo));
 
         if (ReferenceEquals(draft, _saved))
         {

@@ -57,10 +57,10 @@
               <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="280"
                          Foreground="{DynamicResource XxsmTextBrush}"
                          Text="{Binding DisplayName}" />
-              <TextBlock Classes="muted" FontSize="12" Text="{Binding ProgressText}" />
-              <TextBlock Classes="muted" FontSize="12"
+              <TextBlock Classes="muted hint" Text="{Binding ProgressText}" />
+              <TextBlock Classes="muted hint"
                          IsVisible="{Binding HasRate}" Text="{Binding RateText}" />
-              <TextBlock Classes="muted" FontSize="12"
+              <TextBlock Classes="muted hint"
                          IsVisible="{Binding HasRemaining}" Text="{Binding RemainingText}" />
               <TextBlock FontSize="12" Foreground="{DynamicResource XxsmAccentBrush}"
                          IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Downloads.MoreRunningText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -152,7 +152,7 @@
 
               <!-- With no pack installed, the selector's space becomes the way to get one. -->
               <StackPanel IsVisible="{Binding !HasGames}" Spacing="6">
-                <TextBlock Classes="muted" FontSize="12"
+                <TextBlock Classes="muted hint"
                            Text="{DynamicResource Text.Shell_Game_None}" />
                 <Button Classes="accent" HorizontalAlignment="Stretch"
                         Command="{Binding ShowPacksCommand}"
@@ -161,7 +161,7 @@
             </StackPanel>
 
             <StackPanel DockPanel.Dock="Bottom" Margin="14,10,14,12" Spacing="2">
-              <TextBlock Classes="muted" FontSize="11" Text="{Binding VersionText}" />
+              <TextBlock Classes="muted caption" Text="{Binding VersionText}" />
             </StackPanel>
 
             <!-- Pressing the entry already selected goes back to its first screen (MainWindow.axaml.cs). -->

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Xxsm.Core.Text;
 
 /// <summary>Writes byte counts, transfer rates and short durations the way a person reads them.</summary>

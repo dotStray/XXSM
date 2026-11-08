@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Xxsm.Desktop.Resources;
 
 /// <summary>How the window writes a date: <c>27-Sep-2026</c>, with <c>14:05</c> for a time; local, English.</summary>

@@ -1,5 +1,3 @@
-using CommunityToolkit.Mvvm.Input;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One thing the last scan found in the Mods folder, and what it offers; it returns until fixed.</summary>

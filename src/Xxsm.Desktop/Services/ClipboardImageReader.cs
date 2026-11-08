@@ -1,8 +1,5 @@
-using Avalonia.Controls;
 using Avalonia.Input.Platform;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
-using Xxsm.Core.Mods;
 
 namespace Xxsm.Desktop.Services;
 
@@ -17,13 +14,12 @@ public interface IClipboardImageReader
 /// <summary>The real reader, over the window's Avalonia clipboard.</summary>
 public sealed class AvaloniaClipboardImageReader(Func<TopLevel?> topLevel) : IClipboardImageReader
 {
-    private readonly Func<TopLevel?> _topLevel = topLevel;
 
     /// <inheritdoc />
     /// <remarks>A copied file wins over pixels: it is the original, not a re-encoded copy.</remarks>
     public async Task<PreviewImageSource?> ReadAsync(CancellationToken cancellationToken = default)
     {
-        if (_topLevel()?.Clipboard is not { } clipboard)
+        if (topLevel()?.Clipboard is not { } clipboard)
         {
             return null;
         }

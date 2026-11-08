@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Xxsm.Packs.Registry;
 
 /// <summary>Orders pack versions, oldest first: dot-separated parts compared as numbers where they are.</summary>

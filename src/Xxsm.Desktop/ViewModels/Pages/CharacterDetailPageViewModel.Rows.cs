@@ -1,0 +1,221 @@
+namespace Xxsm.Desktop.ViewModels.Pages;
+
+public sealed partial class CharacterDetailPageViewModel
+{
+
+    /// <summary>Tells the view model which rows the grid's selection holds; it cannot be bound.</summary>
+    /// <param name="rows">Every currently selected row.</param>
+    public void UpdateSelection(IReadOnlyList<ModRowViewModel> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        _selectedRows = rows;
+
+        foreach (var row in Rows)
+        {
+            row.IsTicked = rows.Contains(row);
+        }
+
+        RaiseSelectionChanged();
+    }
+
+    private void RaiseSelectionChanged()
+    {
+        OnPropertiesChanged(
+            nameof(SelectedCount), nameof(SelectionCountText), nameof(HasSelection), nameof(IsSelectionBarVisible),
+            nameof(SelectedRow), nameof(HasSelectedRow), nameof(FolderNameNotice), nameof(GameBananaLinkText));
+        RaiseProfilesChanged();
+
+        // Exact comparison on purpose: two mods can differ only by case on ext4.
+        var same = SelectedRow?.SelectionKey is { } key && string.Equals(key, _editing, StringComparison.Ordinal);
+        _editing = SelectedRow?.SelectionKey;
+
+        if (!same || !IsEditDirty)
+        {
+            ResetEdits();
+        }
+
+        OnPropertyChanged(nameof(IsEditDirty));
+        SaveEditsCommand.NotifyCanExecuteChanged();
+
+        UpdatePreviewImage();
+        Track(KeySwaps.LoadAsync(SelectedRow?.Path, same, ActivationToken));
+        Track(LoadIniStateAsync(SelectedRow?.Path, ActivationToken));
+    }
+
+    private IReadOnlyList<ModRowViewModel> TargetRows(ModRowViewModel? clicked) =>
+        HasSelection ? _selectedRows : clicked is not null ? [clicked] : [];
+
+    private void RebuildRows()
+    {
+        // Remembered before the rows are thrown away, so the rescan reselects them.
+        var reselect = _reselectPath;
+        _reselectPath = null;
+
+        // A new path for a row an edit moved; else a key per row, which survives an enable's rename.
+        var keep = reselect is null
+            ? (IReadOnlyList<string>)[.. _selectedRows.Select(row => row.SelectionKey)]
+            : [];
+
+        Rows.Clear();
+        _totalModCount = 0;
+
+        if (_character is { IsPlace: true } place && _game.Inventory is { } placeInventory && _game.Data is { } data)
+        {
+            var mods = place.IsOthers
+                ? Xxsm.Packs.Sorting.UnsortedMods.OthersFolder(placeInventory, data)?.Mods ?? []
+                : Xxsm.Packs.Sorting.UnsortedMods.Find(placeInventory, data);
+
+            _totalModCount = mods.Count;
+
+            foreach (var mod in Order(mods.Where(Matches)))
+            {
+                var where = place.IsOthers
+                    ? null
+                    : mod.VariantFolderName ?? Text[nameof(Strings.CharacterDetail_Unsorted_Loose)];
+
+                Rows.Add(new ModRowViewModel(mod, Text, where));
+            }
+        }
+        else if (_character is not null && _game.Inventory is { } inventory)
+        {
+            var byName = InventoryFolders.ByName(inventory);
+
+            var family = SelectedSkinFilter?.InternalName is { } chosen
+                ? _character.Family.Where(member => string.Equals(
+                    member.InternalName, chosen, StringComparison.OrdinalIgnoreCase))
+                : _character.Family;
+
+            var skinOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            var folders = new List<VariantFolder>();
+
+            foreach (var member in family)
+            {
+                if (byName.GetValueOrDefault(member.ModFilesName) is not { } folder ||
+                    skinOf.ContainsKey(folder.Name))
+                {
+                    continue;
+                }
+
+                skinOf[folder.Name] = member.DisplayName;
+                folders.Add(folder);
+            }
+
+            var mods = folders.SelectMany(folder => folder.Mods).ToList();
+
+            _totalModCount = mods.Count;
+
+            var filtered = mods.Where(Matches);
+
+            var ordered = Order(filtered);
+
+            var labelRows = IsShowingAllSkins;
+
+            foreach (var mod in ordered)
+            {
+                var skin = labelRows && mod.VariantFolderName is { } folderName
+                    ? skinOf.GetValueOrDefault(folderName)
+                    : null;
+
+                Rows.Add(new ModRowViewModel(mod, Text, skin));
+            }
+        }
+
+        OnPropertiesChanged(nameof(HasNoMods), nameof(HasNoMatches), nameof(HasRows));
+
+        RestoreSelection(reselect, keep);
+    }
+
+    /// <summary>Puts the selection back after a rescan, as far as the mods are still there.</summary>
+    /// <param name="path">The one row an edit has just moved, by its new path, or null.</param>
+    /// <param name="keys">A selection key per picked row, used when <paramref name="path"/> is null.</param>
+    private void RestoreSelection(string? path, IReadOnlyList<string> keys)
+    {
+        var restored = path is { } one
+            ? Rows.Where(row => PathComparer.AreEqual(row.Path, one)).ToList()
+            : keys.Count == 0
+                ? []
+                : Rows.Where(row => keys.Any(key => PathComparer.AreEqual(row.SelectionKey, key))).ToList();
+
+        _restoringSelection = true;
+
+        try
+        {
+            CurrentRow = restored.Count > 0 ? restored[0] : null;
+        }
+        finally
+        {
+            _restoringSelection = false;
+        }
+
+        UpdateSelection(restored);
+
+        if (restored.Count > 1)
+        {
+            SelectionRestoreRequested?.Invoke(this, restored);
+        }
+    }
+
+    /// <summary>Puts the rows in the toolbar's order, by name within it; unknown values sort last either way.</summary>
+    private IEnumerable<InstalledMod> Order(IEnumerable<InstalledMod> mods)
+    {
+        var byName = mods.OrderBy(mod => mod.DisplayName, StringComparer.CurrentCultureIgnoreCase);
+
+        return SortMode switch
+        {
+            ModSortMode.Status => By(byName, mod => mod.IsEnabled),
+            ModSortMode.Author => KnownFirst(
+                mod => mod.Config?.Author is { Length: > 0 },
+                mod => mod.Config?.Author ?? string.Empty,
+                StringComparer.CurrentCultureIgnoreCase),
+            ModSortMode.DateAdded => KnownFirst(
+                mod => mod.DateAdded is not null, mod => mod.DateAdded ?? default, null),
+            ModSortMode.DateModified => KnownFirst(
+                mod => mod.LastWriteTimeUtc is not null,
+                mod => mod.LastWriteTimeUtc ?? default,
+                null),
+            _ => SortDescending ? byName.Reverse() : byName,
+        };
+
+        // The direction applies to the chosen field; name stays ascending underneath.
+        IEnumerable<InstalledMod> By<TKey>(
+            IEnumerable<InstalledMod> source,
+            Func<InstalledMod, TKey> key,
+            IComparer<TKey>? comparer = null)
+        {
+            var ordered = SortDescending
+                ? source.OrderByDescending(key, comparer)
+                : source.OrderBy(key, comparer);
+
+            return ordered.ThenBy(mod => mod.DisplayName, StringComparer.CurrentCultureIgnoreCase);
+        }
+
+        IEnumerable<InstalledMod> KnownFirst<TKey>(
+            Func<InstalledMod, bool> isKnown,
+            Func<InstalledMod, TKey> key,
+            IComparer<TKey>? comparer)
+        {
+            var known = byName.Where(isKnown).ToList();
+            var unknown = byName.Where(mod => !isKnown(mod));
+
+            return By(known, key, comparer).Concat(unknown);
+        }
+    }
+
+    private bool Matches(InstalledMod mod)
+    {
+        if (SearchText is { Length: > 0 } search
+            && mod.DisplayName.IndexOf(search, StringComparison.CurrentCultureIgnoreCase) < 0)
+        {
+            return false;
+        }
+
+        return StatusFilter switch
+        {
+            ModStatusFilter.Enabled => mod.IsEnabled,
+            ModStatusFilter.Disabled => !mod.IsEnabled,
+            _ => true,
+        };
+    }
+}

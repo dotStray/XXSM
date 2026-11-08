@@ -1,12 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.GameBanana;
-using Xxsm.Core.Io;
-using Xxsm.Core.Settings;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.GameBanana;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One field the comparison panel offers, with its tick box.</summary>
@@ -66,14 +57,7 @@ public sealed partial class GameBananaFillViewModel(
     IUrlLauncher urls,
     Func<CancellationToken, Task> rescan) : ObservableObject
 {
-    private readonly IGameBananaClient _client = client;
-    private readonly IModEnrichment _enrichment = enrichment;
     private readonly IAppSettingsStore _settings = settings;
-    private readonly INotificationService _notifications = notifications;
-    private readonly ViewModelWorkRunner _runner = runner;
-    private readonly ITextCatalogue _text = text;
-    private readonly IUrlLauncher _urls = urls;
-    private readonly Func<CancellationToken, Task> _rescan = rescan;
 
     private ModEnrichmentPlan? _plan;
 
@@ -116,10 +100,10 @@ public sealed partial class GameBananaFillViewModel(
 
         if (!settings.GameBanana.Enabled)
         {
-            _notifications.Add(
+            notifications.Add(
                 NotificationSeverity.Warning,
-                _text[nameof(Strings.GameBanana_Fill_Heading)],
-                _text[nameof(Strings.ModInstall_Url_Off)]);
+                text[nameof(Strings.GameBanana_Fill_Heading)],
+                text[nameof(Strings.ModInstall_Url_Off)]);
 
             return;
         }
@@ -127,16 +111,16 @@ public sealed partial class GameBananaFillViewModel(
         Reset();
         IsReading = true;
         IsOpen = settings.GameBanana.PasteIntoExisting == GameBananaPasteAction.Ask;
-        Note = _text[nameof(Strings.GameBanana_Prompt_Reading)];
+        Note = text[nameof(Strings.GameBanana_Prompt_Reading)];
 
         ModEnrichmentPlan? plan = null;
 
-        var ran = await _runner.RunAsync(
-            _text[nameof(Strings.GameBanana_Fill_Heading)],
+        var ran = await runner.RunAsync(
+            text[nameof(Strings.GameBanana_Fill_Heading)],
             async ct =>
             {
-                var page = await _client.GetModAsync(modId, cancellationToken: ct).ConfigureAwait(true);
-                plan = await _enrichment.PlanAsync(modFolder, page, ct).ConfigureAwait(true);
+                var page = await client.GetModAsync(modId, cancellationToken: ct).ConfigureAwait(true);
+                plan = await enrichment.PlanAsync(modFolder, page, ct).ConfigureAwait(true);
             },
             cancellationToken).ConfigureAwait(true);
 
@@ -166,13 +150,10 @@ public sealed partial class GameBananaFillViewModel(
                 return;
 
             default:
-                foreach (var entry in plan.Differences)
-                {
-                    Rows.Add(new GameBananaFillRowViewModel(
-                        entry, LabelOf(entry.Field), _text[nameof(Strings.GameBanana_Fill_Empty)]));
-                }
+                CollectionItems.Append(Rows, plan.Differences, entry => new GameBananaFillRowViewModel(
+                        entry, LabelOf(entry.Field), text[nameof(Strings.GameBanana_Fill_Empty)]));
 
-                Note = HasRows ? null : _text[nameof(Strings.GameBanana_Fill_Nothing)];
+                Note = HasRows ? null : text[nameof(Strings.GameBanana_Fill_Nothing)];
                 OnPropertyChanged(nameof(HasRows));
 
                 // Nothing to choose between: link it and say so.
@@ -203,7 +184,7 @@ public sealed partial class GameBananaFillViewModel(
     /// <summary>Opens the mod's GameBanana page in the browser.</summary>
     [RelayCommand]
     public Task OpenPageAsync() => PageUrl is { Length: > 0 } address
-        ? _urls.OpenAsync(address, CancellationToken.None)
+        ? urls.OpenAsync(address, CancellationToken.None)
         : Task.CompletedTask;
 
     private async Task WriteAsync(
@@ -216,9 +197,9 @@ public sealed partial class GameBananaFillViewModel(
 
         ModEnrichmentResult? result = null;
 
-        var ran = await _runner.RunAsync(
-            _text[nameof(Strings.GameBanana_Fill_Heading)],
-            async ct => result = await _enrichment.ApplyAsync(plan, take, ct).ConfigureAwait(true),
+        var ran = await runner.RunAsync(
+            text[nameof(Strings.GameBanana_Fill_Heading)],
+            async ct => result = await enrichment.ApplyAsync(plan, take, ct).ConfigureAwait(true),
             cancellationToken).ConfigureAwait(true);
 
         IsOpen = false;
@@ -229,31 +210,31 @@ public sealed partial class GameBananaFillViewModel(
             return;
         }
 
-        _notifications.Add(
+        notifications.Add(
             NotificationSeverity.Information,
-            _text[nameof(Strings.GameBanana_Fill_Heading)],
+            text[nameof(Strings.GameBanana_Fill_Heading)],
             result.Changed
-                ? _text.Format(nameof(Strings.GameBanana_Fill_Applied), _text.Fields(result.Applied.Count))
-                : _text[nameof(Strings.GameBanana_Fill_Linked)]);
+                ? text.Format(nameof(Strings.GameBanana_Fill_Applied), text.Fields(result.Applied.Count))
+                : text[nameof(Strings.GameBanana_Fill_Linked)]);
 
         if (result.PictureError is { Length: > 0 } pictureError)
         {
-            _notifications.Add(
+            notifications.Add(
                 NotificationSeverity.Warning,
-                _text[nameof(Strings.GameBanana_Fill_Heading)],
-                _text.Format(nameof(Strings.GameBanana_Fill_PictureFailed), pictureError));
+                text[nameof(Strings.GameBanana_Fill_Heading)],
+                text.Format(nameof(Strings.GameBanana_Fill_PictureFailed), pictureError));
         }
 
-        await _rescan(cancellationToken).ConfigureAwait(true);
+        await rescan(cancellationToken).ConfigureAwait(true);
     }
 
     private string LabelOf(ModEnrichmentField which) => which switch
     {
-        ModEnrichmentField.Name => _text[nameof(Strings.GameBanana_Field_Name)],
-        ModEnrichmentField.Author => _text[nameof(Strings.GameBanana_Field_Author)],
-        ModEnrichmentField.Version => _text[nameof(Strings.GameBanana_Field_Version)],
-        ModEnrichmentField.Description => _text[nameof(Strings.GameBanana_Field_Description)],
-        _ => _text[nameof(Strings.GameBanana_Field_Picture)],
+        ModEnrichmentField.Name => text[nameof(Strings.GameBanana_Field_Name)],
+        ModEnrichmentField.Author => text[nameof(Strings.GameBanana_Field_Author)],
+        ModEnrichmentField.Version => text[nameof(Strings.GameBanana_Field_Version)],
+        ModEnrichmentField.Description => text[nameof(Strings.GameBanana_Field_Description)],
+        _ => text[nameof(Strings.GameBanana_Field_Picture)],
     };
 
     private void Reset()

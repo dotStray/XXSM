@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>What a switch journal line records.</summary>

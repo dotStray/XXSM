@@ -1,5 +1,3 @@
-using Xxsm.Core.Diagnostics;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>What a Mods folder contains, as read from disk. Knows nothing about packs.</summary>

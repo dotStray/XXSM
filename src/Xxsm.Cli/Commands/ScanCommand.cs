@@ -1,13 +1,3 @@
-using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Text;
-using Xxsm.Packs.Installation;
-using Xxsm.Packs.Merge;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary><c>xxsm scan</c>: the merged inventory of a game's variants, as the UI sees it.</summary>
@@ -17,39 +7,25 @@ internal static class ScanCommand
     /// <summary>Builds the command.</summary>
     public static Command Create()
     {
-        var game = new Option<string>("--game")
-        {
-            Description = "The game to scan, for example the gameId from a pack's manifest.",
-            Required = true,
-        };
+        var game = CliOptions.Option<string>("--game",
+            "The game to scan, for example the gameId from a pack's manifest.", required: true);
 
-        var packDirectory = new Option<string?>("--pack")
-        {
-            Description = "Scan a pack directory directly instead of the installed one.",
-        };
+        var packDirectory = CliOptions.Option<string?>("--pack",
+            "Scan a pack directory directly instead of the installed one.");
 
-        var includeHidden = new Option<bool>("--include-hidden")
-        {
-            Description = "Include variants the user has hidden.",
-        };
+        var includeHidden = CliOptions.Option<bool>("--include-hidden", "Include variants the user has hidden.");
 
-        var mods = new Option<string?>("--mods")
-        {
-            Description = "Also inventory the mods in this Mods folder and match them to the pack.",
-        };
+        var mods = CliOptions.Option<string?>("--mods",
+            "Also inventory the mods in this Mods folder and match them to the pack.");
 
-        var command = new Command("scan", "List a game's variants, and optionally the mods on disk.")
+        return new Command("scan", "List a game's variants, and optionally the mods on disk.")
         {
             game,
             packDirectory,
             includeHidden,
             mods,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var gameId = parse.GetValue(game)!;
             var explicitPack = parse.GetValue(packDirectory);
 
@@ -104,16 +80,12 @@ internal static class ScanCommand
                 [.. data.Diagnostics.Select(PackCommand.Map)],
                 modsReport);
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, report, () =>
             {
-                return CliJson.Write(report);
-            }
-
-            WriteHuman(report);
-            return 0;
+                WriteHuman(report);
+                return 0;
+            });
         });
-
-        return command;
     }
 
     private static ScanVariant ToScanVariant(MergedVariant v) => new(

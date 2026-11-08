@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Xxsm.Core.Text;
 
 /// <summary>An English count and its noun, for logs, Core messages and the CLI, which are not translated.</summary>

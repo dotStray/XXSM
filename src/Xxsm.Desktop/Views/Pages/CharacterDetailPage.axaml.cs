@@ -1,13 +1,4 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
-using Avalonia.VisualTree;
 using Xxsm.Desktop.Controls;
-using Xxsm.Desktop.Services;
-using Xxsm.Desktop.ViewModels;
-using Xxsm.Desktop.ViewModels.Pages;
 
 namespace Xxsm.Desktop.Views.Pages;
 
@@ -364,7 +355,7 @@ public partial class CharacterDetailPage : UserControl
             return;
         }
 
-        var path = PathOf(e);
+        var path = DroppedFiles.SingleLocalPath(e.DataTransfer);
 
         // An image over a mod's picture or row is that mod's new picture, never a mod to install.
         if ((ImageTargetOf(e.Source) is not null || RowOf(e.Source) is not null)
@@ -433,13 +424,10 @@ public partial class CharacterDetailPage : UserControl
     /// <summary>Ctrl+V with no text box focused: a GameBanana address on the clipboard starts an install.</summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Model is not { } model || !PagePaste.IsForPage(this, e))
+        if (Model is { } model)
         {
-            return;
+            PagePaste.Handle(this, e, model.PasteAddressAsync);
         }
-
-        e.Handled = true;
-        _ = model.PasteAddressAsync();
     }
 
     private void OnDragLeave(object? sender, DragEventArgs e)
@@ -480,7 +468,7 @@ public partial class CharacterDetailPage : UserControl
             return;
         }
 
-        if (PathOf(e) is { } path)
+        if (DroppedFiles.SingleLocalPath(e.DataTransfer) is { } path)
         {
             _ = model.DropAsync(path);
         }
@@ -488,14 +476,6 @@ public partial class CharacterDetailPage : UserControl
         {
             model.IsDragOver = false;
         }
-    }
-
-    /// <summary>The one local path a drag carries, or null; a multi-file drop is refused as ambiguous.</summary>
-    private static string? PathOf(DragEventArgs e)
-    {
-        var items = e.DataTransfer.TryGetFiles()?.ToList();
-
-        return items is { Count: 1 } ? items[0].TryGetLocalPath() : null;
     }
 
     /// <summary>Forwards the grid's selection to the view model, since <c>SelectedItems</c> is not bindable.</summary>

@@ -1,14 +1,3 @@
-using System.Text.Json;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Archives;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Loading;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Registry;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Installation;
 
 /// <summary>Installs packs into <c>packs/&lt;gameId&gt;/&lt;packVersion&gt;/</c>, loading each first.</summary>
@@ -18,8 +7,6 @@ public sealed class PackInstaller(
     IPackPreferencesStore preferences,
     ILogger logger) : IPackInstaller
 {
-    private readonly IAppPaths _paths = paths;
-    private readonly IGamePackLoader _loader = loader;
     private readonly IPackPreferencesStore _preferences = preferences;
     private readonly ILogger _logger = logger.ForContext<PackInstaller>();
 
@@ -33,9 +20,7 @@ public sealed class PackInstaller(
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var resolvedSource = PathComparer.TryResolveExisting(source, out var found)
-            ? found
-            : PathComparer.Normalize(Path.GetFullPath(source));
+        var resolvedSource = PathComparer.Resolve(source);
 
         var isDirectory = Directory.Exists(resolvedSource);
         if (!isDirectory && !File.Exists(resolvedSource))
@@ -50,7 +35,7 @@ public sealed class PackInstaller(
                 ? resolvedSource
                 : FindPackRoot(staging = ExtractToStaging(resolvedSource, cancellationToken), resolvedSource);
 
-            var pack = await _loader.LoadAsync(packRoot, cancellationToken).ConfigureAwait(false);
+            var pack = await loader.LoadAsync(packRoot, cancellationToken).ConfigureAwait(false);
 
             if (AppVersionRequirement.IsOlderThan(AppInfo.ShortVersion, pack.Manifest.MinAppVersion))
             {
@@ -70,7 +55,7 @@ public sealed class PackInstaller(
                     resolvedSource);
             }
 
-            var packsDirectory = PathComparer.Normalize(Path.GetFullPath(_paths.PacksDirectory));
+            var packsDirectory = PathComparer.Normalize(Path.GetFullPath(paths.PacksDirectory));
             var destination = PathComparer.Normalize(Path.GetFullPath(
                 Path.Combine(packsDirectory, pack.GameId, pack.PackVersion)));
 
@@ -128,12 +113,12 @@ public sealed class PackInstaller(
 
         var installed = new List<InstalledPack>();
 
-        if (!Directory.Exists(_paths.PacksDirectory))
+        if (!Directory.Exists(paths.PacksDirectory))
         {
             return Task.FromResult<IReadOnlyList<InstalledPack>>(installed);
         }
 
-        foreach (var gameDirectory in Directory.EnumerateDirectories(_paths.PacksDirectory))
+        foreach (var gameDirectory in Directory.EnumerateDirectories(paths.PacksDirectory))
         {
             var gameId = Path.GetFileName(gameDirectory);
 
@@ -215,7 +200,7 @@ public sealed class PackInstaller(
     private string ExtractToStaging(string archivePath, CancellationToken cancellationToken)
     {
         var staging = PathComparer.Normalize(Path.Combine(
-            _paths.CacheDirectory,
+            paths.CacheDirectory,
             ImportStagingFolder,
             Guid.NewGuid().ToString("N")));
 

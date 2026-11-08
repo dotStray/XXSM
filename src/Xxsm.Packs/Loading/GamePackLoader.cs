@@ -1,12 +1,3 @@
-using System.Globalization;
-using System.Text.Json;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Loading;
 
 /// <summary>The one loader for every pack, official or Studio-authored.</summary>
@@ -20,9 +11,7 @@ public sealed class GamePackLoader(ILogger logger) : IGamePackLoader
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
 
-        var root = PathComparer.TryResolveExisting(directory, out var resolved)
-            ? resolved
-            : PathComparer.Normalize(Path.GetFullPath(directory));
+        var root = PathComparer.Resolve(directory);
 
         if (!Directory.Exists(root))
         {

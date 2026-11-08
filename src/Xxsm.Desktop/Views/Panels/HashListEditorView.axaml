@@ -15,7 +15,7 @@
             HorizontalAlignment="Center" VerticalAlignment="Center">
       <StackPanel Spacing="10">
         <TextBlock Classes="subheading" TextWrapping="Wrap" Text="{Binding Title}" />
-        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+        <TextBlock Classes="muted hint"
                    Text="{DynamicResource Text.Studio_Hashes_Help}" />
 
         <!-- What the editor was opened for; Remove takes it out of the box, and nothing is written until Save. -->
@@ -28,7 +28,7 @@
                   <DataTemplate x:DataType="vm:StudioMarkedHashViewModel">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,4">
                       <SelectableTextBlock Grid.Column="0" Classes="mono" VerticalAlignment="Center" Text="{Binding Hash}" />
-                      <TextBlock Grid.Column="1" Classes="muted" FontSize="12" VerticalAlignment="Center"
+                      <TextBlock Grid.Column="1" Classes="muted hint" VerticalAlignment="Center"
                                  TextTrimming="CharacterEllipsis" Text="{Binding Reason}" ToolTip.Tip="{Binding Reason}" />
                       <!-- An ignored hash is still the character's: the offer is to make it count again. -->
                       <Button Classes="destructive" Grid.Column="2" IsVisible="{Binding !IsIgnored}"
@@ -61,7 +61,7 @@
                  AutomationProperties.Name="{Binding Title}" />
 
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0" Classes="muted" FontSize="12" VerticalAlignment="Center"
+          <TextBlock Grid.Column="0" Classes="muted hint" VerticalAlignment="Center"
                      Text="{Binding Preview}" />
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
             <Button Command="{Binding CancelCommand}"

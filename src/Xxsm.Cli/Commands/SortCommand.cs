@@ -1,13 +1,3 @@
-using System.CommandLine;
-using System.Globalization;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Text;
-using Xxsm.Packs.Installation;
-using Xxsm.Packs.Merge;
 using Xxsm.Packs.Sorting;
 
 namespace Xxsm.Cli.Commands;
@@ -67,33 +57,25 @@ internal static class SortCommand
 
     private static Command CreateExplain()
     {
-        var folder = new Argument<string>("folder") { Description = "The mod folder to place." };
+        var folder = CliOptions.Argument<string>("folder", "The mod folder to place.");
         var game = GameOption();
         var pack = PackOption();
 
-        var variantOverride = new Option<string?>("--override")
-        {
-            Description = "Treat the mod as manually filed to this variant, as .xxsm/mod.json would.",
-        };
+        var variantOverride = CliOptions.Option<string?>("--override",
+            "Treat the mod as manually filed to this variant, as .xxsm/mod.json would.");
 
-        var archive = new Option<string?>("--archive-name")
-        {
-            Description = "The name of the archive it came from, which often carries the character's name.",
-        };
+        var archive = CliOptions.Option<string?>("--archive-name",
+            "The name of the archive it came from, which often carries the character's name.");
 
-        var command = new Command("explain", "Say which variant a mod folder belongs to, and why.")
+        return new Command("explain", "Say which variant a mod folder belongs to, and why.")
         {
             folder,
             game,
             pack,
             variantOverride,
             archive,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var gameId = parse.GetValue(game)!;
             var data = await LoadGameDataAsync(provider, gameId, parse.GetValue(pack), cancellationToken)
                 .ConfigureAwait(false);
@@ -131,16 +113,12 @@ internal static class SortCommand
                         c.VariantId, c.FamilyId, c.Score, c.FamilyScore, c.MatchedHashes, c.FamilyUniqueMatches)),
                 ]);
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, report, () =>
             {
-                return CliJson.Write(report);
-            }
-
-            WriteExplain(report);
-            return 0;
+                WriteExplain(report);
+                return 0;
+            });
         });
-
-        return command;
     }
 
     private static Command CreateIndex()
@@ -148,18 +126,14 @@ internal static class SortCommand
         var game = GameOption();
         var pack = PackOption();
 
-        var command = new Command(
+        return new Command(
             "index",
             "Show the hash index a sort scores against, and everything pruned from it.")
         {
             game,
             pack,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var gameId = parse.GetValue(game)!;
             var data = await LoadGameDataAsync(provider, gameId, parse.GetValue(pack), cancellationToken)
                 .ConfigureAwait(false);
@@ -173,37 +147,33 @@ internal static class SortCommand
                 index.Settings.AmbiguityThreshold,
                 [.. index.Pruned.Select(Pruned)]);
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, report, () =>
             {
-                return CliJson.Write(report);
-            }
+                CliOutput.WriteRows(
+                [
+                    ("Game", report.GameId),
+                    ("Variants", report.VariantCount.ToString(CultureInfo.InvariantCulture)),
+                    ("Awaiting hashes", report.HashesPendingCount.ToString(CultureInfo.InvariantCulture)),
+                    ("Identifying hashes", report.IdentifyingHashes.ToString(CultureInfo.InvariantCulture)),
+                    ("Ambiguity threshold", report.AmbiguityThreshold.ToString(CultureInfo.InvariantCulture)),
+                    ("Pruned", EnglishCount.Plural(report.Pruned.Count, "hash", "hashes")),
+                ]);
 
-            CliOutput.WriteRows(
-            [
-                ("Game", report.GameId),
-                ("Variants", report.VariantCount.ToString(CultureInfo.InvariantCulture)),
-                ("Awaiting hashes", report.HashesPendingCount.ToString(CultureInfo.InvariantCulture)),
-                ("Identifying hashes", report.IdentifyingHashes.ToString(CultureInfo.InvariantCulture)),
-                ("Ambiguity threshold", report.AmbiguityThreshold.ToString(CultureInfo.InvariantCulture)),
-                ("Pruned", EnglishCount.Plural(report.Pruned.Count, "hash", "hashes")),
-            ]);
-
-            if (report.Pruned.Count > 0)
-            {
-                Console.Out.WriteLine();
-                Console.Out.WriteLine("Pruned — these identify nobody and never score");
-                foreach (var pruned in report.Pruned)
+                if (report.Pruned.Count > 0)
                 {
-                    Console.Out.WriteLine(
-                        $"  {pruned.Hash,-18} {pruned.Reason,-13} " +
-                        $"{pruned.VariantCount.ToString(CultureInfo.InvariantCulture)} variants");
+                    Console.Out.WriteLine();
+                    Console.Out.WriteLine("Pruned — these identify nobody and never score");
+                    foreach (var pruned in report.Pruned)
+                    {
+                        Console.Out.WriteLine(
+                            $"  {pruned.Hash,-18} {pruned.Reason,-13} " +
+                            $"{pruned.VariantCount.ToString(CultureInfo.InvariantCulture)} variants");
+                    }
                 }
-            }
 
-            return 0;
+                return 0;
+            });
         });
-
-        return command;
     }
 
     private static SortPrunedHash Pruned(PrunedHash pruned) => new(

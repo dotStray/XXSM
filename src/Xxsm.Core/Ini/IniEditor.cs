@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Xxsm.Core.Ini;
 
 /// <summary>Surgical write: changes the text of values and leaves every other byte of the file alone.</summary>

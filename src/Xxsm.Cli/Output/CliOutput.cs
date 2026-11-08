@@ -1,11 +1,22 @@
-using System.Globalization;
-using Xxsm.Core.Text;
+using Xxsm.Cli.Commands;
 
 namespace Xxsm.Cli.Output;
 
-/// <summary>Small helpers for writing human-readable CLI output.</summary>
+/// <summary>Shared output selection and human-readable CLI formatting.</summary>
 internal static class CliOutput
 {
+    /// <summary>Chooses one output format; exit-code callbacks run only for their selected format.</summary>
+    public static int WriteReport<T>(ParseResult parse, T report, Func<int> writeHuman, Func<int>? jsonExitCode = null)
+        where T : notnull
+    {
+        if (parse.GetValue(GlobalOptions.Json))
+        {
+            return CliJson.Write(report, jsonExitCode?.Invoke() ?? 0);
+        }
+
+        return writeHuman();
+    }
+
     /// <summary>Writes a two-column table with the labels aligned.</summary>
     /// <param name="rows">Label and value pairs. An empty label writes a blank line.</param>
     public static void WriteRows(IReadOnlyList<(string Label, string Value)> rows)

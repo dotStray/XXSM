@@ -1,5 +1,3 @@
-using Xxsm.Core;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>The append-only record of every mod a sort run moved; an undo appends its own lines.</summary>

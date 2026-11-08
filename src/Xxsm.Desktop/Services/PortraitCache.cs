@@ -1,5 +1,3 @@
-using Serilog;
-using Xxsm.Packs.Merge;
 using Xxsm.Packs.Portraits;
 
 namespace Xxsm.Desktop.Services;
@@ -54,9 +52,10 @@ public sealed class PortraitCache : IPortraitCache, IDisposable
     /// <inheritdoc />
     public void Dispose() => _cache.Dispose();
 
-    private static string CacheKey(GameData data, MergedVariant variant) =>
+    private string CacheKey(GameData data, MergedVariant variant) =>
         string.Concat(
             data.GameId.ToUpperInvariant(), "|",
             variant.InternalName.ToUpperInvariant(), "|",
-            variant.Image);
+            variant.Image, "|",
+            variant.Image is { Length: > 0 } image ? _source.GetImageVersion(image) : null);
 }

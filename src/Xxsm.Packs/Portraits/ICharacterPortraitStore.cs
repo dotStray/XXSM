@@ -1,6 +1,3 @@
-using Xxsm.Core;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Packs.Portraits;
 
 /// <summary>Keeps XXSM's own copy of a picture given to a character, so it survives the original being moved.</summary>

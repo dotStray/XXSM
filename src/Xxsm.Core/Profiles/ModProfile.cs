@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace Xxsm.Core.Profiles;
 
 /// <summary>A saved set of switched-on mods, in <c>&lt;Mods&gt;/.xxsm/profiles/&lt;id&gt;.json</c>.</summary>

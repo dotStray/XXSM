@@ -1,9 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Registry;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One kind of change in <em>What's new</em>: its heading with a count, and the names.</summary>
@@ -14,7 +8,6 @@ public sealed record WhatsNewSection(string Heading, string Names);
 /// <summary><em>What's new</em>: what a game's last pack update changed from the version it replaced.</summary>
 public sealed partial class WhatsNewViewModel(ITextCatalogue text) : ObservableObject
 {
-    private readonly ITextCatalogue _text = text;
 
     /// <summary>Whether the panel is on screen.</summary>
     [ObservableProperty]
@@ -42,8 +35,8 @@ public sealed partial class WhatsNewViewModel(ITextCatalogue text) : ObservableO
     {
         ArgumentNullException.ThrowIfNull(changes);
 
-        Heading = _text.Format(nameof(Strings.WhatsNew_Heading), gameName is { Length: > 0 } ? gameName : changes.GameId);
-        VersionsText = _text.Format(nameof(Strings.WhatsNew_Versions), PackVersionText.Display(changes.FromVersion), PackVersionText.Display(changes.ToVersion));
+        Heading = text.Format(nameof(Strings.WhatsNew_Heading), gameName is { Length: > 0 } ? gameName : changes.GameId);
+        VersionsText = text.Format(nameof(Strings.WhatsNew_Versions), PackVersionText.Display(changes.FromVersion), PackVersionText.Display(changes.ToVersion));
         IsEmpty = changes.IsEmpty;
 
         Sections.Clear();
@@ -51,7 +44,7 @@ public sealed partial class WhatsNewViewModel(ITextCatalogue text) : ObservableO
         Add(nameof(Strings.WhatsNew_AddedOutfits), changes.AddedOutfits);
         Add(nameof(Strings.WhatsNew_Removed), changes.Removed);
         Add(nameof(Strings.WhatsNew_Renamed),
-            [.. changes.Renamed.Select(r => _text.Format(nameof(Strings.WhatsNew_RenamedItem), r.From, r.To))]);
+            [.. changes.Renamed.Select(r => text.Format(nameof(Strings.WhatsNew_RenamedItem), r.From, r.To))]);
         Add(nameof(Strings.WhatsNew_FirstHashes), changes.FirstHashes);
         Add(nameof(Strings.WhatsNew_HashesChanged),
             [.. changes.HashesChanged.Select(Describe)]);
@@ -72,15 +65,15 @@ public sealed partial class WhatsNewViewModel(ITextCatalogue text) : ObservableO
 
         if (change.AddedCount > 0)
         {
-            parts.Add(_text.Format(nameof(Strings.WhatsNew_HashesAdded), change.AddedCount));
+            parts.Add(text.Format(nameof(Strings.WhatsNew_HashesAdded), change.AddedCount));
         }
 
         if (change.RemovedCount > 0)
         {
-            parts.Add(_text.Format(nameof(Strings.WhatsNew_HashesRemoved), change.RemovedCount));
+            parts.Add(text.Format(nameof(Strings.WhatsNew_HashesRemoved), change.RemovedCount));
         }
 
-        return _text.Format(nameof(Strings.WhatsNew_HashesItem), change.Name, string.Join(_text[nameof(Strings.WhatsNew_Separator)], parts));
+        return text.Format(nameof(Strings.WhatsNew_HashesItem), change.Name, string.Join(text[nameof(Strings.WhatsNew_Separator)], parts));
     }
 
     private void Add(string heading, IReadOnlyList<string> names)
@@ -88,8 +81,8 @@ public sealed partial class WhatsNewViewModel(ITextCatalogue text) : ObservableO
         if (names.Count > 0)
         {
             Sections.Add(new WhatsNewSection(
-                _text.Format(nameof(Strings.WhatsNew_Section), _text[heading], names.Count),
-                string.Join(_text[nameof(Strings.WhatsNew_Separator)], names)));
+                text.Format(nameof(Strings.WhatsNew_Section), text[heading], names.Count),
+                string.Join(text[nameof(Strings.WhatsNew_Separator)], names)));
         }
     }
 }

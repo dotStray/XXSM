@@ -1,7 +1,3 @@
-using Xxsm.Core.GameBanana;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Packs.Downloads;
 
 /// <summary>Where a download should end up, when it ends up anywhere.</summary>

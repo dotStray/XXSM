@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views.Panels;
 
 /// <summary>"INIs changed in XXSM": every mod whose INIs differ from their authors'.</summary>

@@ -1,6 +1,3 @@
-using Serilog;
-using Xxsm.Packs.Studio;
-
 namespace Xxsm.Desktop.Services;
 
 /// <summary>Decodes Pack Studio's table pictures off the UI thread, keyed apart from the installed pack's.</summary>
@@ -24,8 +21,6 @@ public sealed class StudioThumbnailCache(IStudioDraftStore store, ILogger logger
 
     /// <summary>How many released thumbnails stay decoded, for a table closed and opened again.</summary>
     internal const int IdleCapacity = 64;
-
-    private readonly IStudioDraftStore _store = store;
     private readonly LeasedBitmapCache _cache = new LeasedBitmapCache(logger.ForContext<StudioThumbnailCache>(), DecodeWidthPixels, IdleCapacity);
 
     /// <inheritdoc />
@@ -38,7 +33,7 @@ public sealed class StudioThumbnailCache(IStudioDraftStore store, ILogger logger
 
         return _cache.AcquireAsync(
             string.Concat(gameId.ToUpperInvariant(), "\n", imagePath, "\n", version),
-            ct => _store.OpenImageAsync(gameId, imagePath, ct),
+            ct => store.OpenImageAsync(gameId, imagePath, ct),
             imagePath,
             cancellationToken);
     }

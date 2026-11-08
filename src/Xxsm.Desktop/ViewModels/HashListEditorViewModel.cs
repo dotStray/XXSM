@@ -1,6 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Xxsm.Packs.Hashes;
 
 namespace Xxsm.Desktop.ViewModels;
@@ -8,7 +5,6 @@ namespace Xxsm.Desktop.ViewModels;
 /// <summary>One character's hashes as text, one per line, with a live count of what it holds and rejects.</summary>
 public sealed partial class HashListEditorViewModel(ITextCatalogue text) : ObservableObject
 {
-    private readonly ITextCatalogue _text = text;
     private Func<string, bool>? _save;
     private Func<string, bool>? _stopIgnoring;
 
@@ -40,8 +36,8 @@ public sealed partial class HashListEditorViewModel(ITextCatalogue text) : Obser
             var found = parsed.Hashes.Select(h => h.Entry.Hash).Distinct(StringComparer.OrdinalIgnoreCase).Count();
 
             return parsed.Rejected.Count == 0
-                ? _text.Format(nameof(Strings.Studio_Hashes_Preview), _text.Hashes(found))
-                : _text.Format(nameof(Strings.Studio_Hashes_PreviewRejected), _text.Hashes(found), parsed.Rejected.Count);
+                ? text.Format(nameof(Strings.Studio_Hashes_Preview), text.Hashes(found))
+                : text.Format(nameof(Strings.Studio_Hashes_PreviewRejected), text.Hashes(found), parsed.Rejected.Count);
         }
     }
 
@@ -68,12 +64,7 @@ public sealed partial class HashListEditorViewModel(ITextCatalogue text) : Obser
         _save = save;
         _stopIgnoring = stopIgnoring;
 
-        Marks.Clear();
-
-        foreach (var mark in marks ?? [])
-        {
-            Marks.Add(mark);
-        }
+        CollectionItems.Replace(Marks, () => marks ?? []);
 
         OnPropertyChanged(nameof(HasMarks));
         IsOpen = true;

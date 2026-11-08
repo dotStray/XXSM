@@ -1,9 +1,3 @@
-using System.Collections.ObjectModel;
-using System.Globalization;
-using CommunityToolkit.Mvvm.ComponentModel;
-using Xxsm.Core.GameBanana;
-using Xxsm.Core.Text;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One of a mod page's files, as the chooser lists it.</summary>
@@ -90,7 +84,6 @@ public sealed class GameBananaFileChoiceViewModel
 /// <summary>"This page has 2 files. Which one?", before any download, for the install and update panels.</summary>
 public sealed partial class GameBananaFileChooserViewModel(ITextCatalogue text) : ObservableObject
 {
-    private readonly ITextCatalogue _text = text;
 
     /// <summary>The page's files, in the page's own order.</summary>
     public ObservableCollection<GameBananaFileChoiceViewModel> Files { get; } = [];
@@ -117,16 +110,13 @@ public sealed partial class GameBananaFileChooserViewModel(ITextCatalogue text) 
 
         Clear();
 
-        foreach (var file in page.Files)
-        {
-            Files.Add(new GameBananaFileChoiceViewModel(
-                file, installedFileId is { } id && file.IdRow == id, _text));
-        }
+        CollectionItems.Append(Files, page.Files, file => new GameBananaFileChoiceViewModel(
+                file, installedFileId is { } id && file.IdRow == id, text));
 
-        PromptText = _text.Format(
+        PromptText = text.Format(
             nameof(Strings.GameBananaFiles_Prompt),
             page.Name ?? GameBananaUrl.ForMod(page.ModId),
-            _text.Files(page.Files.Count));
+            text.Files(page.Files.Count));
 
         Selected = Files.FirstOrDefault(file => file.IsInstalled);
     }

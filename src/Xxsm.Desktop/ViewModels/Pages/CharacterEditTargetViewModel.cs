@@ -1,5 +1,3 @@
-using CommunityToolkit.Mvvm.Input;
-
 namespace Xxsm.Desktop.ViewModels.Pages;
 
 /// <summary>One entry on a character view's right-click menu: edit the character, or one of its skins.</summary>

@@ -1,8 +1,3 @@
-using System.Text.Json;
-using Serilog;
-using Xxsm.Core.Io;
-using Xxsm.Core.Serialization;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>The default <see cref="IModConfigStore"/>: one JSON file per mod, inside the mod.</summary>
@@ -12,8 +7,6 @@ public sealed class ModConfigStore(TimeProvider time, ILogger logger) : IModConf
 
     /// <summary>The largest mod.json read: a megabyte.</summary>
     private const long MaxBytes = 1024 * 1024;
-
-    private readonly TimeProvider _time = time;
     private readonly ILogger _logger = logger.ForContext<ModConfigStore>();
 
     // One read-change-write at a time per mod.
@@ -185,6 +178,6 @@ public sealed class ModConfigStore(TimeProvider time, ILogger logger) : IModConf
     private ModConfig NewConfig() => new()
     {
         Id = Guid.NewGuid().ToString("n"),
-        DateAdded = _time.GetUtcNow(),
+        DateAdded = time.GetUtcNow(),
     };
 }

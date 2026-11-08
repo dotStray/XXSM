@@ -55,12 +55,12 @@
                 <TextBox x:Name="NameBox" Text="{Binding Name}"
                          PlaceholderText="{DynamicResource Text.CharacterEditor_Name_Placeholder}"
                          AutomationProperties.Name="{DynamicResource Text.CharacterEditor_Name}" />
-                <TextBlock Classes="muted" FontSize="11"
+                <TextBlock Classes="muted caption"
                            IsVisible="{Binding HasFolderText}"
                            Text="{Binding FolderText}" />
               </StackPanel>
 
-              <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+              <TextBlock Classes="muted caption"
                          IsVisible="{Binding Notice, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
                          Text="{Binding Notice}" />
 
@@ -75,7 +75,7 @@
                     <TextBox x:Name="InternalNameBox" Text="{Binding InternalName}"
                              PlaceholderText="{Binding EffectiveInternalName}"
                              AutomationProperties.Name="{DynamicResource Text.CharacterEditor_InternalName}" />
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{DynamicResource Text.CharacterEditor_InternalName_Hint}" />
                   </StackPanel>
 
@@ -137,9 +137,9 @@
                           </ContextMenu>
                         </Border.ContextMenu>
                         <Panel>
-                          <TextBlock Classes="muted" FontSize="11" Margin="10,0"
+                          <TextBlock Classes="muted caption" Margin="10,0"
                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                     TextWrapping="Wrap" TextAlignment="Center"
+                                     TextAlignment="Center"
                                      IsVisible="{Binding !HasPortrait}"
                                      Text="{DynamicResource Text.CharacterEditor_Portrait_Drop}" />
                           <Image Source="{Binding Portrait}"
@@ -177,7 +177,7 @@
                         <Path Data="{StaticResource Icon.open}" />
                       </Button>
                     </Grid>
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{Binding HashesText}" />
 
                     <!-- A box of its own, about eight rows tall: a long list keeps the rest of the panel in reach.
@@ -194,7 +194,7 @@
                           <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2">
                             <TextBlock Grid.Column="0" Classes="mono" FontSize="12"
                                        VerticalAlignment="Center" Text="{Binding Hash}" />
-                            <TextBlock Grid.Column="1" Classes="muted" FontSize="11" Margin="10,0,0,0"
+                            <TextBlock Grid.Column="1" Classes="muted caption" Margin="10,0,0,0"
                                        VerticalAlignment="Center" Text="{Binding KindText}" />
                             <Button Grid.Column="2" Classes="iconButton destructive"
                                     Command="{Binding $parent[ItemsControl].((vm:CharacterEditorViewModel)DataContext).RemoveHashCommand}"
@@ -221,7 +221,7 @@
                               Content="{DynamicResource Text.CharacterEditor_Learn}" />
                     </StackPanel>
 
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                IsVisible="{Binding HashPasteSummary, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
                                Text="{Binding HashPasteSummary}" />
                   </StackPanel>
@@ -236,7 +236,7 @@
                             Content="{DynamicResource Text.CharacterEditor_Hidden}" />
 
                   <StackPanel Spacing="6" IsVisible="{Binding CanUnlock}">
-                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Classes="muted caption"
                                Text="{DynamicResource Text.CharacterEditor_Locked_Note}" />
                     <Button HorizontalAlignment="Left"
                             Command="{Binding #Root.((vm:CharacterManagerViewModel)DataContext).UnlockCharacterCommand}"
@@ -259,7 +259,7 @@
 
           <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
             <TextBlock Classes="subheading" Text="{Binding Heading}" />
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Body}" />
+            <TextBlock Classes="muted" Text="{Binding Body}" />
           </StackPanel>
 
           <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">

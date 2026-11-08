@@ -1,5 +1,3 @@
-using Xxsm.Core.Diagnostics;
-
 namespace Xxsm.Core.Ini;
 
 /// <summary>Stable codes for the <see cref="Diagnostic"/>s the INI parser raises.</summary>

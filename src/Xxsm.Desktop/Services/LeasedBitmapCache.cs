@@ -1,7 +1,3 @@
-using Avalonia.Media.Imaging;
-using Serilog;
-using Xxsm.Core.Mods;
-
 namespace Xxsm.Desktop.Services;
 
 /// <summary>A leased bitmap. Dispose it when the bitmap is no longer being shown.</summary>

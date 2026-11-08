@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Views;
 
 /// <summary>Walks an empty install to a working pack and Mods folder.</summary>

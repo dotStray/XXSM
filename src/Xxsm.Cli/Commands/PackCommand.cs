@@ -1,12 +1,5 @@
-using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
 using Xxsm.Core.Diagnostics;
-using Xxsm.Core.Io;
-using Xxsm.Core.Text;
-using Xxsm.Packs.Installation;
 using Xxsm.Packs.Loading;
-using Xxsm.Packs.Registry;
 
 namespace Xxsm.Cli.Commands;
 
@@ -36,25 +29,17 @@ internal static class PackCommand
 
     private static Command CreateImport()
     {
-        var source = new Argument<string>("path")
-        {
-            Description = "A pack directory, or a .zip containing one.",
-        };
+        var source = CliOptions.Argument<string>("path", "A pack directory, or a .zip containing one.");
 
-        var overwrite = new Option<bool>("--overwrite")
-        {
-            Description = "Replace an already-installed pack of the same version.",
-        };
+        var overwrite = CliOptions.Option<bool>("--overwrite",
+            "Replace an already-installed pack of the same version.");
 
-        var command = new Command("import", "Install a Game Pack from a local folder or archive.")
+        return new Command("import", "Install a Game Pack from a local folder or archive.")
         {
             source,
             overwrite,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             // Through the pack service, not the installer: a pack from a file is an update like any other.
             var operation = await provider.GetRequiredService<IPackService>()
                 .ImportAsync(Path.GetFullPath(parse.GetValue(source)!), parse.GetValue(overwrite), cancellationToken)
@@ -70,38 +55,31 @@ internal static class PackCommand
                 [.. result.Diagnostics.Select(Map)],
                 operation.SkippedUpdates.Count);
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, report, () =>
             {
-                return CliJson.Write(report);
-            }
+                CliOutput.WriteRows(
+                [
+                    ("Installed", $"{result.GameId} {result.PackVersion}"),
+                    ("Location", PathDisplay.Show(result.Directory)),
+                    ("Variants", EnglishCount.Plural(result.VariantCount, "variant", "variants")),
+                    ("Hashes", EnglishCount.Plural(result.HashEntryCount, "entry", "entries")),
+                ]);
 
-            CliOutput.WriteRows(
-            [
-                ("Installed", $"{result.GameId} {result.PackVersion}"),
-                ("Location", PathDisplay.Show(result.Directory)),
-                ("Variants", EnglishCount.Plural(result.VariantCount, "variant", "variants")),
-                ("Hashes", EnglishCount.Plural(result.HashEntryCount, "entry", "entries")),
-            ]);
+                WriteDiagnosticSummary(result.Diagnostics);
 
-            WriteDiagnosticSummary(result.Diagnostics);
+                PackRegistryCommands.WriteAfterInstall(operation);
 
-            PackRegistryCommands.WriteAfterInstall(operation);
-
-            return 0;
+                return 0;
+            });
         });
-
-        return command;
     }
 
     private static Command CreateInstalled()
     {
-        var command = new Command(
+        return new Command(
             "installed",
-            "List the pack versions on this machine, without consulting a registry.");
-
-        command.SetAction(async (parse, cancellationToken) =>
+            "List the pack versions on this machine, without consulting a registry.").SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var installer = provider.GetRequiredService<IPackInstaller>();
 
             var installed = await installer.ListInstalledAsync(cancellationToken).ConfigureAwait(false);
@@ -148,8 +126,6 @@ internal static class PackCommand
 
             return 0;
         });
-
-        return command;
     }
 
     /// <summary>" 124 characters and 28 skins, 19 still waiting for hashes.", in the window's words.</summary>

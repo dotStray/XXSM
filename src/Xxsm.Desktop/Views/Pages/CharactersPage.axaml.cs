@@ -1,13 +1,3 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
-using Avalonia.VisualTree;
-using Xxsm.Desktop.Services;
-using Xxsm.Desktop.ViewModels;
-using Xxsm.Desktop.ViewModels.Pages;
-
 namespace Xxsm.Desktop.Views.Pages;
 
 /// <summary>The character grid, with drag-and-drop install; what a drop means is the view model's.</summary>
@@ -46,13 +36,10 @@ public partial class CharactersPage : UserControl
     /// <summary>Ctrl+V with no text box focused: a GameBanana address opens the prompt; auto-sort files it.</summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Model is not { } model || !PagePaste.IsForPage(this, e))
+        if (Model is { } model)
         {
-            return;
+            PagePaste.Handle(this, e, model.PasteAddressAsync);
         }
-
-        e.Handled = true;
-        _ = model.PasteAddressAsync();
     }
 
     /// <summary>Clicking the editor's picture focuses it for Ctrl+V; not handled, so the menu still opens.</summary>
@@ -65,7 +52,7 @@ public partial class CharactersPage : UserControl
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        var path = PathOf(e);
+        var path = DroppedFiles.SingleLocalPath(e.DataTransfer);
 
         // With the editor open a drop can only mean its picture: two panels never stack.
         if (Model is { CharacterManager.IsEditorShowing: true } editing)
@@ -109,7 +96,7 @@ public partial class CharactersPage : UserControl
             return;
         }
 
-        if (Model is not { } model || PathOf(e) is not { } path)
+        if (Model is not { } model || DroppedFiles.SingleLocalPath(e.DataTransfer) is not { } path)
         {
             if (Model is { } cancelled)
             {
@@ -128,13 +115,5 @@ public partial class CharactersPage : UserControl
             .FirstOrDefault();
 
         _ = model.DropAsync(path, tile);
-    }
-
-    /// <summary>The one local path a drag carries, or null; a multi-file drop is refused as ambiguous.</summary>
-    private static string? PathOf(DragEventArgs e)
-    {
-        var items = e.DataTransfer.TryGetFiles()?.ToList();
-
-        return items is { Count: 1 } ? items[0].TryGetLocalPath() : null;
     }
 }

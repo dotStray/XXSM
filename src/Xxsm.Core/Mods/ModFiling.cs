@@ -1,13 +1,8 @@
-using Serilog;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Mods;
 
 /// <summary>The default <see cref="IModFiling"/>.</summary>
 public sealed class ModFiling(IModConfigStore configs, IModFileOperations files, ILogger logger) : IModFiling
 {
-    private readonly IModConfigStore _configs = configs;
-    private readonly IModFileOperations _files = files;
     private readonly ILogger _logger = logger.ForContext<ModFiling>();
 
     /// <inheritdoc />
@@ -17,7 +12,7 @@ public sealed class ModFiling(IModConfigStore configs, IModFileOperations files,
         ArgumentException.ThrowIfNullOrWhiteSpace(modFolder);
         ArgumentException.ThrowIfNullOrWhiteSpace(variantInternalName);
 
-        await _configs
+        await configs
             .UpdateAsync(
                 modFolder,
                 config => config with { VariantOverride = variantInternalName, LetAutoSortDecide = null },
@@ -38,14 +33,14 @@ public sealed class ModFiling(IModConfigStore configs, IModFileOperations files,
             throw new ModOperationException($"There is no mod folder at '{PathDisplay.Show(modFolder)}'.", modFolder);
         }
 
-        var existing = await _configs.ReadAsync(resolved, cancellationToken).ConfigureAwait(false);
+        var existing = await configs.ReadAsync(resolved, cancellationToken).ConfigureAwait(false);
 
         if (existing?.VariantOverride is not { Length: > 0 } was)
         {
             return false;
         }
 
-        await _configs
+        await configs
             .UpdateAsync(resolved, config => config with { VariantOverride = null }, cancellationToken)
             .ConfigureAwait(false);
 
@@ -63,9 +58,9 @@ public sealed class ModFiling(IModConfigStore configs, IModFileOperations files,
             throw new ModOperationException($"There is no mod folder at '{PathDisplay.Show(modFolder)}'.", modFolder);
         }
 
-        var was = (await _configs.ReadAsync(resolved, cancellationToken).ConfigureAwait(false))?.VariantOverride;
+        var was = (await configs.ReadAsync(resolved, cancellationToken).ConfigureAwait(false))?.VariantOverride;
 
-        await _configs
+        await configs
             .UpdateAsync(resolved, config => config with { VariantOverride = null, LetAutoSortDecide = true }, cancellationToken)
             .ConfigureAwait(false);
 
@@ -84,7 +79,7 @@ public sealed class ModFiling(IModConfigStore configs, IModFileOperations files,
 
         var previous = await PreviousFilingAsync(modFolder, cancellationToken).ConfigureAwait(false);
 
-        var moved = await _files
+        var moved = await files
             .MoveAsync(modFolder, destinationParent, name: null, cancellationToken)
             .ConfigureAwait(false);
 
@@ -126,7 +121,7 @@ public sealed class ModFiling(IModConfigStore configs, IModFileOperations files,
                      ?? throw new ModOperationException(
                          $"'{PathDisplay.Show(original)}' has no folder above it to put '{name}' back into.", original);
 
-        var moved = await _files.MoveAsync(currentFolder, parent, name, cancellationToken).ConfigureAwait(false);
+        var moved = await files.MoveAsync(currentFolder, parent, name, cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -157,7 +152,7 @@ public sealed class ModFiling(IModConfigStore configs, IModFileOperations files,
     {
         try
         {
-            return (await _configs.ReadAsync(modFolder, cancellationToken).ConfigureAwait(false))?.VariantOverride;
+            return (await configs.ReadAsync(modFolder, cancellationToken).ConfigureAwait(false))?.VariantOverride;
         }
         catch (ModOperationException ex)
         {

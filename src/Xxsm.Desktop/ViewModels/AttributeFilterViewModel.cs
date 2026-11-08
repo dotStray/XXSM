@@ -1,6 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>One filter chip in the character grid's toolbar: one value of a declared attribute.</summary>

@@ -1,11 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
-using System.Globalization;
 using System.Resources;
 using System.Text;
-using Avalonia.Controls;
-using Serilog;
-using Xxsm.Core.Text;
 
 namespace Xxsm.Desktop.Resources;
 

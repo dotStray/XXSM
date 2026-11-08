@@ -1,7 +1,3 @@
-using System.Globalization;
-using Serilog;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Core.Settings;
 
 /// <summary>Puts XXSM back as first installed, moving everything in its own folders to the trash.</summary>
@@ -72,15 +68,11 @@ public sealed class FactoryReset(
 
     /// <summary>The trash service's own fallback folder: already trash, so a reset leaves it.</summary>
     private const string FallbackTrashName = ".xxsm-trash";
-
-    private readonly IAppPaths _paths = paths;
     private readonly IAppSettingsStore _settings = settings;
-    private readonly ITrashService _trash = trash;
-    private readonly TimeProvider _clock = clock;
     private readonly ILogger _logger = logger.ForContext<FactoryReset>();
 
     /// <inheritdoc />
-    public string ScheduleFile => PathComparer.Join(_paths.StateDirectory, ScheduleFileName);
+    public string ScheduleFile => PathComparer.Join(paths.StateDirectory, ScheduleFileName);
 
     /// <inheritdoc />
     public bool IsScheduled => File.Exists(ScheduleFile);
@@ -106,7 +98,7 @@ public sealed class FactoryReset(
 
         // The schedule is the reset's own bookkeeping, neither listed nor kept; the markers stay.
         var untouchable = kept.Append(ScheduleFile)
-            .Append(_paths.HomeTrashDirectory)
+            .Append(paths.HomeTrashDirectory)
             .Concat(roots.Select(root => Path.Combine(root, OwnFolder.MarkerName)))
             .ToList();
 
@@ -133,13 +125,13 @@ public sealed class FactoryReset(
 
         try
         {
-            Directory.CreateDirectory(_paths.StateDirectory);
+            Directory.CreateDirectory(paths.StateDirectory);
 
             await File.WriteAllTextAsync(
                 file,
                 "XXSM moves everything in its own folders to the trash at its next start, then removes this file." +
                 Environment.NewLine +
-                _clock.GetUtcNow().ToString("O", CultureInfo.InvariantCulture) + Environment.NewLine,
+                clock.GetUtcNow().ToString("O", CultureInfo.InvariantCulture) + Environment.NewLine,
                 cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -173,7 +165,7 @@ public sealed class FactoryReset(
             {
                 var parent = Path.GetDirectoryName(item) ?? item;
 
-                moved.Add(await _trash.TrashAsync(item, parent, cancellationToken).ConfigureAwait(false));
+                moved.Add(await trash.TrashAsync(item, parent, cancellationToken).ConfigureAwait(false));
             }
             catch (ModOperationException ex)
             {
@@ -279,10 +271,10 @@ public sealed class FactoryReset(
         [
             .. new[]
                 {
-                    _paths.ConfigDirectory,
-                    _paths.DataDirectory,
-                    _paths.CacheDirectory,
-                    _paths.StateDirectory,
+                    paths.ConfigDirectory,
+                    paths.DataDirectory,
+                    paths.CacheDirectory,
+                    paths.StateDirectory,
                 }
                 .Select(PathComparer.Normalize)
                 .Distinct(PathComparer.Instance),
@@ -291,7 +283,7 @@ public sealed class FactoryReset(
     /// <summary>The logs and every game's Mods folder: what a reset leaves where it is.</summary>
     private async Task<List<string>> KeptAsync(CancellationToken cancellationToken)
     {
-        var kept = new List<string> { PathComparer.Normalize(_paths.LogsDirectory) };
+        var kept = new List<string> { PathComparer.Normalize(paths.LogsDirectory) };
 
         try
         {

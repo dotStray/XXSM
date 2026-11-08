@@ -1,10 +1,3 @@
-using System.CommandLine;
-using System.Globalization;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary><c>xxsm ini</c>: read and surgically edit a 3DMigoto INI.</summary>
@@ -24,18 +17,12 @@ internal static class IniCommand
 
     private static Command CreateShow()
     {
-        var file = new Argument<string>("file") { Description = "The .ini file to read." };
-        var showEntries = new Option<bool>("--entries")
+        var file = CliOptions.Argument<string>("file", "The .ini file to read.");
+        var showEntries = CliOptions.Option<bool>("--entries", "List every setting, not just the section headings.");
+
+        return new Command("show", "Parse an INI and report its structure.") { file, showEntries }
+            .SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            Description = "List every setting, not just the section headings.",
-        };
-
-        var command = new Command("show", "Parse an INI and report its structure.") { file, showEntries };
-
-        command.SetAction(async (parse, cancellationToken) =>
-        {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var path = parse.GetValue(file)!;
             var document = await provider
                 .GetRequiredService<IIniFileService>()
@@ -44,41 +31,31 @@ internal static class IniCommand
 
             var report = Describe(path, document);
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, report, () =>
             {
-                return CliJson.Write(report);
-            }
-
-            WriteShowHuman(report, parse.GetValue(showEntries));
-            return 0;
+                WriteShowHuman(report, parse.GetValue(showEntries));
+                return 0;
+            });
         });
-
-        return command;
     }
 
     private static Command CreateSet()
     {
-        var file = new Argument<string>("file") { Description = "The .ini file to edit." };
-        var section = new Argument<string>("section") { Description = "The section name, without brackets." };
-        var key = new Argument<string>("key") { Description = "The setting name." };
-        var value = new Argument<string>("value") { Description = "The new value." };
-        var dryRun = new Option<bool>("--dry-run")
-        {
-            Description = "Report what would change without writing anything.",
-        };
+        var file = CliOptions.Argument<string>("file", "The .ini file to edit.");
+        var section = CliOptions.Argument<string>("section", "The section name, without brackets.");
+        var key = CliOptions.Argument<string>("key", "The setting name.");
+        var value = CliOptions.Argument<string>("value", "The new value.");
+        var dryRun = CliOptions.Option<bool>("--dry-run", "Report what would change without writing anything.");
 
-        var command = new Command("set", "Change one setting's value, leaving every other byte alone.")
+        return new Command("set", "Change one setting's value, leaving every other byte alone.")
         {
             file,
             section,
             key,
             value,
             dryRun,
-        };
-
-        command.SetAction(async (parse, cancellationToken) =>
+        }.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
             var files = provider.GetRequiredService<IIniFileService>();
 
             var path = parse.GetValue(file)!;
@@ -114,26 +91,22 @@ internal static class IniCommand
                 entry.ValueSpan.Start, entry.ValueSpan.Length, newByteCount,
                 before - entry.ValueSpan.Length, !pretend);
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, report, () =>
             {
-                return CliJson.Write(report);
-            }
+                CliOutput.WriteRows(
+                [
+                    ("File", PathDisplay.Show(report.Path)),
+                    ("Setting", $"[{report.Section}] {report.Key}   (line {report.Line.ToString(CultureInfo.InvariantCulture)})"),
+                    ("Was", report.OldValue.Length == 0 ? "(empty)" : report.OldValue),
+                    ("Now", report.NewValue.Length == 0 ? "(empty)" : report.NewValue),
+                    ("Replaced", $"{report.OldByteCount.ToString(CultureInfo.InvariantCulture)} bytes at offset {report.Offset.ToString(CultureInfo.InvariantCulture)} with {report.NewByteCount.ToString(CultureInfo.InvariantCulture)} bytes"),
+                    ("Left untouched", $"{report.UntouchedByteCount.ToString(CultureInfo.InvariantCulture)} of the file's {before.ToString(CultureInfo.InvariantCulture)} bytes"),
+                    ("Written", report.Written ? "yes" : "no — this was a dry run"),
+                ]);
 
-            CliOutput.WriteRows(
-            [
-                ("File", PathDisplay.Show(report.Path)),
-                ("Setting", $"[{report.Section}] {report.Key}   (line {report.Line.ToString(CultureInfo.InvariantCulture)})"),
-                ("Was", report.OldValue.Length == 0 ? "(empty)" : report.OldValue),
-                ("Now", report.NewValue.Length == 0 ? "(empty)" : report.NewValue),
-                ("Replaced", $"{report.OldByteCount.ToString(CultureInfo.InvariantCulture)} bytes at offset {report.Offset.ToString(CultureInfo.InvariantCulture)} with {report.NewByteCount.ToString(CultureInfo.InvariantCulture)} bytes"),
-                ("Left untouched", $"{report.UntouchedByteCount.ToString(CultureInfo.InvariantCulture)} of the file's {before.ToString(CultureInfo.InvariantCulture)} bytes"),
-                ("Written", report.Written ? "yes" : "no — this was a dry run"),
-            ]);
-
-            return 0;
+                return 0;
+            });
         });
-
-        return command;
     }
 
     private static IniReport Describe(string path, IniDocument document) => new(

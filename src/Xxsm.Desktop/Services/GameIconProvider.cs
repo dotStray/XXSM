@@ -1,7 +1,4 @@
-using Serilog;
-using Xxsm.Desktop.ViewModels;
 using Xxsm.Packs.Portraits;
-using Xxsm.Packs.Studio;
 
 namespace Xxsm.Desktop.Services;
 
@@ -28,9 +25,6 @@ public sealed class GameIconProvider(
 {
     /// <summary>Decode width: twice the largest size an icon is drawn at, a page heading's.</summary>
     internal const int DecodeWidthPixels = 64;
-
-    private readonly IGameIconSource _source = source;
-    private readonly IStudioDraftStore _drafts = drafts;
     private readonly LeasedBitmapCache _cache = new LeasedBitmapCache(logger.ForContext<GameIconProvider>(), DecodeWidthPixels, idleCapacity: 8);
     private readonly ILogger _logger = logger.ForContext<GameIconProvider>();
     private readonly Dictionary<string, GameIconViewModel> _installed = new(StringComparer.OrdinalIgnoreCase);
@@ -53,7 +47,7 @@ public sealed class GameIconProvider(
 
         var model = For(_drafted, gameId, displayName);
 
-        if (icon is not { Length: > 0 } path || _drafts.GetImageVersion(gameId, path) is not { } version)
+        if (icon is not { Length: > 0 } path || drafts.GetImageVersion(gameId, path) is not { } version)
         {
             model.Show(null, null);
             return model;
@@ -62,7 +56,7 @@ public sealed class GameIconProvider(
         var key = string.Concat("draft\n", gameId, "\n", path, "\n", version);
         if (!string.Equals(model.Key, key, StringComparison.Ordinal))
         {
-            model.Track(GuardAsync(LoadAsync(model, key, ct => _drafts.OpenImageAsync(gameId, path, ct)), gameId));
+            model.Track(GuardAsync(LoadAsync(model, key, ct => drafts.OpenImageAsync(gameId, path, ct)), gameId));
         }
 
         return model;
@@ -106,7 +100,7 @@ public sealed class GameIconProvider(
 
     private async Task RefreshInstalledAsync(GameIconViewModel icon, string gameId)
     {
-        var found = await _source.FindInstalledAsync(gameId).ConfigureAwait(true);
+        var found = await source.FindInstalledAsync(gameId).ConfigureAwait(true);
 
         if (found is null)
         {
@@ -116,7 +110,7 @@ public sealed class GameIconProvider(
 
         if (!string.Equals(icon.Key, found.Key, StringComparison.Ordinal))
         {
-            await LoadAsync(icon, found.Key, ct => _source.OpenAsync(found, ct)).ConfigureAwait(true);
+            await LoadAsync(icon, found.Key, ct => source.OpenAsync(found, ct)).ConfigureAwait(true);
         }
     }
 

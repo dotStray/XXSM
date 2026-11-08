@@ -1,14 +1,7 @@
-using System.Text.Json;
-using Serilog;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Installation;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Portraits;
 
 /// <summary>A game's icon, as the installed pack declares it.</summary>
-/// <param name="Key">The pack's folder and the icon's path; a new pack version is a new key.</param>
+/// <param name="Key">The pack's folder, icon path and local image revision; a new pack version or replaced image is a new key.</param>
 /// <param name="PackDirectory">The installed pack the path is relative to.</param>
 /// <param name="Image">The icon's path or address, as <c>game.json</c> gives it.</param>
 public sealed record GameIcon(string Key, string PackDirectory, string Image);
@@ -28,8 +21,6 @@ public interface IGameIconSource
 /// <summary>The default <see cref="IGameIconSource"/>.</summary>
 public sealed class GameIconSource(IPackInstaller installer, IPortraitSource images, ILogger logger) : IGameIconSource
 {
-    private readonly IPackInstaller _installer = installer;
-    private readonly IPortraitSource _images = images;
     private readonly ILogger _logger = logger.ForContext<GameIconSource>();
 
     /// <inheritdoc />
@@ -37,7 +28,7 @@ public sealed class GameIconSource(IPackInstaller installer, IPortraitSource ima
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
 
-        if (await _installer.FindActivePackDirectoryAsync(gameId, cancellationToken).ConfigureAwait(false)
+        if (await installer.FindActivePackDirectoryAsync(gameId, cancellationToken).ConfigureAwait(false)
             is not { } directory)
         {
             return null;
@@ -52,9 +43,15 @@ public sealed class GameIconSource(IPackInstaller installer, IPortraitSource ima
                 .DeserializeAsync(stream, PackJsonContext.Default.GameDefinition, cancellationToken)
                 .ConfigureAwait(false);
 
-            return game?.Icon is { Length: > 0 } icon
-                ? new GameIcon(string.Concat(directory, "\n", icon), directory, icon)
+            if (game?.Icon is not { Length: > 0 } icon)
+            {
+                return null;
+            }
+
+            var version = UntrustedLocation.TryResolveInside(directory, icon, out var path)
+                ? images.GetImageVersion(path)
                 : null;
+            return new GameIcon(string.Concat(directory, "\n", icon, "\n", version), directory, icon);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -67,6 +64,6 @@ public sealed class GameIconSource(IPackInstaller installer, IPortraitSource ima
     public Task<Stream?> OpenAsync(GameIcon icon, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(icon);
-        return _images.OpenImageAsync(icon.PackDirectory, icon.Image, "the game icon", cancellationToken);
+        return images.OpenImageAsync(icon.PackDirectory, icon.Image, "the game icon", cancellationToken);
     }
 }

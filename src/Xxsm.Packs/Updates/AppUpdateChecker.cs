@@ -1,9 +1,4 @@
 using System.Net;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Xxsm.Core;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Serialization;
 
 namespace Xxsm.Packs.Updates;
 
@@ -46,8 +41,6 @@ public sealed class AppUpdateChecker(HttpClient http, string? running = null, Ur
 {
     /// <summary>The largest description read: GitHub's is a few kilobytes.</summary>
     public const int MaxBytes = 1024 * 1024;
-
-    private readonly HttpClient _http = http;
     private readonly string _running = running ?? AppInfo.ShortVersion;
     private readonly Uri _source = source ?? new Uri(AppInfo.LatestReleaseApiUrl);
 
@@ -61,7 +54,7 @@ public sealed class AppUpdateChecker(HttpClient http, string? running = null, Ur
             using var request = new HttpRequestMessage(HttpMethod.Get, _source);
             request.Headers.Accept.ParseAdd("application/vnd.github+json");
 
-            using var response = await _http
+            using var response = await http
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
 

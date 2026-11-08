@@ -1,6 +1,3 @@
-using Avalonia;
-using Avalonia.Controls;
-
 namespace Xxsm.Desktop.Controls;
 
 /// <summary>A wrapping panel whose items share the leftover width, up to a width they are not grown past.</summary>

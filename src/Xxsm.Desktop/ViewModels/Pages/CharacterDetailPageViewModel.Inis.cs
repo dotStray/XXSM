@@ -1,10 +1,3 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core;
-using Xxsm.Core.Ini;
-using Xxsm.Core.Io;
-using Xxsm.Desktop.Services;
-
 namespace Xxsm.Desktop.ViewModels.Pages;
 
 /// <summary>One line of a mod's INI that Save will change.</summary>
@@ -105,10 +98,8 @@ public sealed partial class CharacterDetailPageViewModel
 
     private void RaiseIniState()
     {
-        OnPropertyChanged(nameof(CanUseInGameDefaults));
-        OnPropertyChanged(nameof(CanRestoreDefaults));
-        OnPropertyChanged(nameof(CanRestoreKeys));
-        OnPropertyChanged(nameof(CanRestoreIni));
+        OnPropertiesChanged(
+            nameof(CanUseInGameDefaults), nameof(CanRestoreDefaults), nameof(CanRestoreKeys), nameof(CanRestoreIni));
         UseInGameDefaultsCommand.NotifyCanExecuteChanged();
         RestoreDefaultsCommand.NotifyCanExecuteChanged();
         RestoreKeysCommand.NotifyCanExecuteChanged();
@@ -203,17 +194,9 @@ public sealed partial class CharacterDetailPageViewModel
     private void ShowPendingIni(PendingIni? pending, IReadOnlyList<PendingIniLine> lines)
     {
         _pendingIni = pending;
-        PendingIniLines.Clear();
+        CollectionItems.Replace(PendingIniLines, () => lines);
 
-        foreach (var line in lines)
-        {
-            PendingIniLines.Add(line);
-        }
-
-        OnPropertyChanged(nameof(PendingIniText));
-        OnPropertyChanged(nameof(PendingIniNote));
-        OnPropertyChanged(nameof(HasPendingIni));
-        OnPropertyChanged(nameof(IsEditDirty));
+        OnPropertiesChanged(nameof(PendingIniText), nameof(PendingIniNote), nameof(HasPendingIni), nameof(IsEditDirty));
         SaveEditsCommand.NotifyCanExecuteChanged();
     }
 
@@ -282,31 +265,28 @@ public sealed partial class CharacterDetailPageViewModel
 
     private void AnnounceIni(IniRewrite done, string name, string doneKey)
     {
-        Notification? notice = null;
-        var undo = new AsyncRelayCommand(async () =>
-        {
-            var undone = await _runner.RunAsync(
-                Heading,
-                async ct =>
-                {
-                    await _iniOriginals.UndoAsync(done, ct).ConfigureAwait(true);
-                    await ReloadIniAsync(done.ModFolder, ct).ConfigureAwait(true);
-                },
-                CancellationToken.None).ConfigureAwait(true);
-
-            if (undone && notice is not null)
-            {
-                _notifications.Dismiss(notice);
-                _notifications.Add(NotificationSeverity.Information, Heading, Text.Format(nameof(Strings.CharacterDetail_Ini_Undone), name));
-            }
-        });
-
-        notice = _notifications.Add(
+        _notifications.AddWithUndo(
             NotificationSeverity.Information,
             Heading,
             Text.Format(doneKey, name),
-            action: undo,
-            actionText: Text[nameof(Strings.Notifications_Undo)]);
+            undo: async () =>
+            {
+                var undone = await _runner.RunAsync(
+                    Heading,
+                    async ct =>
+                    {
+                        await _iniOriginals.UndoAsync(done, ct).ConfigureAwait(true);
+                        await ReloadIniAsync(done.ModFolder, ct).ConfigureAwait(true);
+                    },
+                    CancellationToken.None).ConfigureAwait(true);
+
+                return undone;
+            },
+            actionText: Text[nameof(Strings.Notifications_Undo)],
+            afterDismiss: () =>
+            {
+                _notifications.Add(NotificationSeverity.Information, Heading, Text.Format(nameof(Strings.CharacterDetail_Ini_Undone), name));
+            });
     }
 
     /// <summary>What one of the menus' items does to the mod's INI.</summary>

@@ -1,9 +1,3 @@
-using System.CommandLine;
-using System.Globalization;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Cli.Output;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
 using Xxsm.Packs.Randomising;
 
 namespace Xxsm.Cli.Commands;
@@ -14,33 +8,19 @@ internal static class ModRandomiseCommand
     /// <summary>Builds the command.</summary>
     public static Command Create()
     {
-        var game = new Option<string>("--game")
-        {
-            Description = "The game, which says which folders are characters.",
-            Required = true,
-        };
+        var game = CliOptions.Option<string>("--game",
+            "The game, which says which folders are characters.", required: true);
 
-        var pack = new Option<string?>("--pack")
-        {
-            Description = "Use a pack directory directly instead of the installed one.",
-        };
+        var pack = CliOptions.Option<string?>("--pack", "Use a pack directory directly instead of the installed one.");
 
         var mods = ModsFolderOptions.Mods();
 
-        var character = new Option<string[]>("--character")
-        {
-            Description = "Only this character's folder. Repeat it for several. Without it, every character.",
-        };
+        var character = CliOptions.Option<string[]>("--character",
+            "Only this character's folder. Repeat it for several. Without it, every character.");
 
-        var seed = new Option<int?>("--seed")
-        {
-            Description = "Choose the same way every time, for a repeatable result.",
-        };
+        var seed = CliOptions.Option<int?>("--seed", "Choose the same way every time, for a repeatable result.");
 
-        var dryRun = new Option<bool>("--dry-run")
-        {
-            Description = "Show what would be chosen and switch nothing.",
-        };
+        var dryRun = CliOptions.Option<bool>("--dry-run", "Show what would be chosen and switch nothing.");
 
         var command = new Command(
             "randomise",
@@ -57,10 +37,8 @@ internal static class ModRandomiseCommand
 
         command.Aliases.Add("randomize");
 
-        command.SetAction(async (parse, cancellationToken) =>
+        command.SetServiceAction(async (parse, provider, cancellationToken) =>
         {
-            await using var provider = CliHost.Build(parse.GetValue(GlobalOptions.Verbose));
-
             var modsDirectory = await ModsFolderOptions
                 .ResolveAsync(provider, parse, mods, parse.GetValue(game)!, cancellationToken)
                 .ConfigureAwait(false);
@@ -113,46 +91,44 @@ internal static class ModRandomiseCommand
                 run?.EnabledCount ?? 0,
                 run?.DisabledCount ?? 0,
                 [
-                    .. (run?.Failures ?? []).Select(failure => new RandomiseFailureReport(
+                    .. (run?.Failures ?? []).Select(failure => new FailureReport(
                         failure.Switch.ModFolder, failure.Error ?? string.Empty)),
                 ]);
 
-            if (parse.GetValue(GlobalOptions.Json))
+            return CliOutput.WriteReport(parse, report, () =>
             {
-                return CliJson.Write(report, report.Failures.Count > 0 ? 1 : 0);
-            }
+                CliOutput.WriteRows(
+                [
+                    ("Characters", report.Rows.Count.ToString(CultureInfo.InvariantCulture)),
+                    ("Switched on", report.EnabledCount.ToString(CultureInfo.InvariantCulture)),
+                    ("Switched off", report.DisabledCount.ToString(CultureInfo.InvariantCulture)),
+                ]);
 
-            CliOutput.WriteRows(
-            [
-                ("Characters", report.Rows.Count.ToString(CultureInfo.InvariantCulture)),
-                ("Switched on", report.EnabledCount.ToString(CultureInfo.InvariantCulture)),
-                ("Switched off", report.DisabledCount.ToString(CultureInfo.InvariantCulture)),
-            ]);
+                foreach (var row in report.Rows)
+                {
+                    Console.Out.WriteLine($"  {row.Character}: {row.ChosenName}");
+                }
 
-            foreach (var row in report.Rows)
-            {
-                Console.Out.WriteLine($"  {row.Character}: {row.ChosenName}");
-            }
+                foreach (var failure in report.Failures)
+                {
+                    Console.Out.WriteLine($"  fail  {failure.Mod}  —  {failure.Error}");
+                }
 
-            foreach (var failure in report.Failures)
-            {
-                Console.Out.WriteLine($"  fail  {failure.Mod}  —  {failure.Error}");
-            }
+                if (report.RunId is { } runId)
+                {
+                    Console.Out.WriteLine($"Undo with: xxsm switches undo --run {runId}");
+                }
+                else if (parse.GetValue(dryRun))
+                {
+                    Console.Out.WriteLine("Nothing was switched (--dry-run).");
+                }
+                else
+                {
+                    Console.Out.WriteLine("Nothing to switch: every chosen mod is already the only one on.");
+                }
 
-            if (report.RunId is { } runId)
-            {
-                Console.Out.WriteLine($"Undo with: xxsm switches undo --run {runId}");
-            }
-            else if (parse.GetValue(dryRun))
-            {
-                Console.Out.WriteLine("Nothing was switched (--dry-run).");
-            }
-            else
-            {
-                Console.Out.WriteLine("Nothing to switch: every chosen mod is already the only one on.");
-            }
-
-            return report.Failures.Count > 0 ? 1 : 0;
+                return report.Failures.Count > 0 ? 1 : 0;
+            }, () => report.Failures.Count > 0 ? 1 : 0);
         });
 
         return command;

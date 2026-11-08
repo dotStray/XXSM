@@ -1,18 +1,11 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Serilog;
-using Xxsm.Core.Io;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Downloads;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>What has been downloaded and is downloading: one list for the app, updated on the UI thread.</summary>
-public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
+public sealed partial class DownloadsViewModel : ObservableState, IDisposable
 {
     private readonly IDownloadManager _downloads;
     private readonly ModInstallViewModel _install;
+    private readonly ModUpdateViewModel _update;
     private readonly INotificationService _notifications;
     private readonly ViewModelWorkRunner _work;
     private readonly IUrlLauncher _urls;
@@ -22,10 +15,12 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
     private readonly ILogger _logger;
 
     private bool _disposed;
+    private Notification? _updateNotice;
 
     /// <summary>Creates the list.</summary>
     /// <param name="downloads">Runs the downloads and keeps the list.</param>
     /// <param name="install">The panel a finished download is installed from.</param>
+    /// <param name="update">The update panel, which owns its download through review.</param>
     /// <param name="notifications">Where a finished download announces itself.</param>
     /// <param name="work">Turns a failure into a notice rather than a crash.</param>
     /// <param name="urls">Opens a mod's page.</param>
@@ -36,6 +31,7 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
     public DownloadsViewModel(
         IDownloadManager downloads,
         ModInstallViewModel install,
+        ModUpdateViewModel update,
         INotificationService notifications,
         ViewModelWorkRunner work,
         IUrlLauncher urls,
@@ -46,6 +42,7 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(downloads);
         ArgumentNullException.ThrowIfNull(install);
+        ArgumentNullException.ThrowIfNull(update);
         ArgumentNullException.ThrowIfNull(notifications);
         ArgumentNullException.ThrowIfNull(work);
         ArgumentNullException.ThrowIfNull(urls);
@@ -56,6 +53,7 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
 
         _downloads = downloads;
         _install = install;
+        _update = update;
         _notifications = notifications;
         _work = work;
         _urls = urls;
@@ -68,6 +66,7 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
         _downloads.Changed += OnChanged;
         _downloads.Progress += OnProgress;
         _install.PropertyChanged += OnInstallChanged;
+        _update.PropertyChanged += OnUpdateChanged;
         _game.PropertyChanged += OnGameChanged;
         _install.DownloadList = this;
     }
@@ -112,16 +111,10 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
 
         if (!ShownRows.SequenceEqual(wanted))
         {
-            ShownRows.Clear();
-
-            foreach (var row in wanted)
-            {
-                ShownRows.Add(row);
-            }
+            CollectionItems.Replace(ShownRows, () => wanted);
         }
 
-        OnPropertyChanged(nameof(HasMore));
-        OnPropertyChanged(nameof(ShowAllText));
+        OnPropertiesChanged(nameof(HasMore), nameof(ShowAllText));
     }
 
     /// <summary>The one being downloaded now, or null.</summary>
@@ -136,7 +129,8 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
     /// every download.</summary>
     public bool HasActive =>
         Active is { } running
-        && !(_install.IsOpen && (_install.IsListingDownloads || _install.AttachedDownloadId == running.Id));
+        && !(_install.IsOpen && (_install.IsListingDownloads || _install.AttachedDownloadId == running.Id))
+        && !(_update.IsOpen && _update.AttachedDownloadId == running.Id);
 
     /// <summary>Every download running or waiting to be installed, newest first: what the install panel lists.</summary>
     public ObservableCollection<DownloadRowViewModel> CurrentRows { get; } = [];
@@ -174,12 +168,14 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
             {
                 var jobs = await _downloads.LoadAsync(ct).ConfigureAwait(true);
 
-                Rows.Clear();
-
-                foreach (var job in jobs)
-                {
-                    Rows.Add(new DownloadRowViewModel(job, _text) { IsForThisGame = IsForThisGame(job) });
-                }
+                CollectionItems.Replace(
+                    Rows,
+                    () => jobs,
+                    job => new DownloadRowViewModel(job, _text)
+                    {
+                        IsForThisGame = IsForThisGame(job),
+                        IsUpdate = _update.AttachedDownloadId == job.Id,
+                    });
 
                 RaiseCounts();
             },
@@ -195,7 +191,12 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _install.Attach(row.Job);
+        OpenRequested?.Invoke(this, row);
+
+        if (!_update.TryShowDownload(row.Id))
+        {
+            _install.Attach(row.Job);
+        }
     }
 
     /// <summary>Stops a running download.</summary>
@@ -215,12 +216,24 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
     /// <summary>Opens the install screen for a download that has finished.</summary>
     /// <returns>A task that completes when the card is on screen, or the reason is.</returns>
     [RelayCommand]
-    public Task InstallAsync(DownloadRowViewModel? row) => row is null
-        ? Task.CompletedTask
-        : _work.RunAsync(
+    public Task InstallAsync(DownloadRowViewModel? row)
+    {
+        if (row is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (_update.AttachedDownloadId == row.Id)
+        {
+            Show(row);
+            return Task.CompletedTask;
+        }
+
+        return _work.RunAsync(
             _text[nameof(Strings.Downloads_Heading)],
             ct => _install.OpenFromDownloadAsync(row.Id, ct),
             CancellationToken.None);
+    }
 
     /// <summary>Asks the shell to show a page that can draw the install panel, then installs.</summary>
     /// <returns>A task that completes when the card is on screen, or the reason is.</returns>
@@ -240,7 +253,7 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
     /// <summary>Fetches a cancelled, failed or installed download again.</summary>
     /// <returns>A task that completes when the new download has started, or the reason is.</returns>
     [RelayCommand]
-    public Task RetryAsync(DownloadRowViewModel? row) => row is null
+    public Task RetryAsync(DownloadRowViewModel? row) => row is null || _update.TryRetryDownload(row.Id)
         ? Task.CompletedTask
         : _work.RunAsync(
             _text[nameof(Strings.Downloads_Heading)],
@@ -303,17 +316,69 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
         _downloads.Changed -= OnChanged;
         _downloads.Progress -= OnProgress;
         _install.PropertyChanged -= OnInstallChanged;
+        _update.PropertyChanged -= OnUpdateChanged;
         _game.PropertyChanged -= OnGameChanged;
     }
 
     private void OnInstallChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ModInstallViewModel.IsOpen) && _install.IsOpen && _update.IsOpen)
+        {
+            if (_update.CanHide)
+            {
+                _update.Hide();
+            }
+            else
+            {
+                _install.Close();
+            }
+        }
+
         if (e.PropertyName is nameof(ModInstallViewModel.IsOpen)
             or nameof(ModInstallViewModel.AttachedDownloadId)
             or nameof(ModInstallViewModel.IsListingDownloads))
         {
             OnPropertyChanged(nameof(HasActive));
         }
+    }
+
+    private void OnUpdateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ModUpdateViewModel.IsOpen) && _update.IsOpen)
+        {
+            _install.Close();
+        }
+
+        if (e.PropertyName == nameof(ModUpdateViewModel.AttachedDownloadId))
+        {
+            if (_updateNotice is { } notice)
+            {
+                _notifications.Dismiss(notice);
+                _updateNotice = null;
+            }
+
+            foreach (var row in Rows)
+            {
+                row.IsUpdate = _update.AttachedDownloadId == row.Id;
+            }
+        }
+
+        if (!_update.IsOpen
+            && ((e.PropertyName == nameof(ModUpdateViewModel.HasPlan) && _update.HasPlan)
+                || (e.PropertyName == nameof(ModUpdateViewModel.HasProblem) && _update.HasProblem))
+            && Rows.FirstOrDefault(row => row.Id == _update.AttachedDownloadId) is { } ready)
+        {
+            _updateNotice = _notifications.Add(
+                _update.HasProblem ? NotificationSeverity.Warning : NotificationSeverity.Information,
+                _text[nameof(Strings.ModUpdate_Heading)],
+                _update.Problem ?? _text.Format(nameof(Strings.ModUpdate_Ready_Notice), ready.DisplayName),
+                action: new AsyncRelayCommand(() => _update.AttachedDownloadId == ready.Id
+                    ? OpenAsync(ready)
+                    : Task.CompletedTask),
+                actionText: _text[nameof(Strings.ModUpdate_Review)]);
+        }
+
+        OnPropertyChanged(nameof(HasActive));
     }
 
     private void OnProgress(object? sender, DownloadChange change) =>
@@ -356,9 +421,10 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
         }
 
         row.IsForThisGame = IsForThisGame(job);
+        row.IsUpdate = _update.AttachedDownloadId == job.Id;
 
         // Finished while its panel was elsewhere: say so, since the strip has just gone.
-        if (job.State == DownloadState.Ready && _install.AttachedDownloadId != job.Id)
+        if (job.State == DownloadState.Ready && _install.AttachedDownloadId != job.Id && !row.IsUpdate)
         {
             _notifications.Add(
                 NotificationSeverity.Information,
@@ -404,22 +470,11 @@ public sealed partial class DownloadsViewModel : ObservableObject, IDisposable
 
         if (!CurrentRows.SequenceEqual(current))
         {
-            CurrentRows.Clear();
-
-            foreach (var row in current)
-            {
-                CurrentRows.Add(row);
-            }
+            CollectionItems.Replace(CurrentRows, () => current);
         }
 
-        OnPropertyChanged(nameof(HasNoCurrent));
-        OnPropertyChanged(nameof(HasSeveralCurrent));
-        OnPropertyChanged(nameof(AllCurrentText));
-        OnPropertyChanged(nameof(MoreRunningText));
-
-        OnPropertyChanged(nameof(HasRows));
-        OnPropertyChanged(nameof(HasFinished));
-        OnPropertyChanged(nameof(IsDownloading));
-        OnPropertyChanged(nameof(HasActive));
+        OnPropertiesChanged(
+            nameof(HasNoCurrent), nameof(HasSeveralCurrent), nameof(AllCurrentText), nameof(MoreRunningText),
+            nameof(HasRows), nameof(HasFinished), nameof(IsDownloading), nameof(HasActive));
     }
 }

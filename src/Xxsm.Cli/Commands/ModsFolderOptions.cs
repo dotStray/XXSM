@@ -1,7 +1,3 @@
-using System.CommandLine;
-using Microsoft.Extensions.DependencyInjection;
-using Xxsm.Core.Settings;
-
 namespace Xxsm.Cli.Commands;
 
 /// <summary>The <c>--mods</c> / <c>--game</c> pair: the folder given, else the one saved for the game.</summary>

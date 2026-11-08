@@ -1,5 +1,3 @@
-using Xxsm.Packs.Loading;
-
 namespace Xxsm.Packs.Studio;
 
 /// <summary>The few kinds a pack's problems fall into, to narrow a long Problems list. Stable ids.</summary>

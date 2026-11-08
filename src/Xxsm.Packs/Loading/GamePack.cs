@@ -1,5 +1,3 @@
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Packs.Loading;
 
 /// <summary>A loaded Game Pack as it sits on disk, before any overlay. Never mutated.</summary>

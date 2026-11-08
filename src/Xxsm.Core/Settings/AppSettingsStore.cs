@@ -1,8 +1,3 @@
-using System.Text.Json;
-using Serilog;
-using Xxsm.Core.Io;
-using Xxsm.Core.Serialization;
-
 namespace Xxsm.Core.Settings;
 
 /// <summary>The default <see cref="IAppSettingsStore"/>: one JSON file in the config directory.</summary>
@@ -14,11 +9,10 @@ public sealed class AppSettingsStore(IAppPaths paths, ILogger logger) : IAppSett
     private const int Attempts = 5;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly IAppPaths _paths = paths;
     private readonly ILogger _logger = logger.ForContext<AppSettingsStore>();
 
     /// <inheritdoc />
-    public string SettingsPath => _paths.SettingsFile;
+    public string SettingsPath => paths.SettingsFile;
 
     /// <inheritdoc />
     public async Task<AppSettings> ReadAsync(CancellationToken cancellationToken = default)
@@ -121,7 +115,7 @@ public sealed class AppSettingsStore(IAppPaths paths, ILogger logger) : IAppSett
     /// <summary>The turn with the command line or the application, whichever this is not.</summary>
     private async Task<IDisposable> HoldFileAsync(CancellationToken cancellationToken)
     {
-        var lockPath = Path.Combine(_paths.StateDirectory, "locks", "settings.lock");
+        var lockPath = Path.Combine(paths.StateDirectory, "locks", "settings.lock");
 
         try
         {
@@ -142,7 +136,7 @@ public sealed class AppSettingsStore(IAppPaths paths, ILogger logger) : IAppSett
 
         try
         {
-            Directory.CreateDirectory(_paths.ConfigDirectory);
+            Directory.CreateDirectory(paths.ConfigDirectory);
 
             var json = JsonSerializer.Serialize(settings, CoreJsonContext.Default.AppSettings);
 

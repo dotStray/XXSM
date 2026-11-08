@@ -7,9 +7,8 @@
              x:DataType="vm:ModUpdateViewModel"
              IsVisible="{Binding IsOpen}">
 
-  <!-- "Update this mod?": every file it adds, replaces and removes, nothing replaced until Update. Its own scrim. -->
+  <!-- "Update this mod?": every file it adds, replaces and removes, nothing replaced until Update. Uses the page's scrim. -->
   <Panel>
-    <Border Classes="scrim" />
 
     <Border Classes="card" Width="640" MaxHeight="640"
             HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -21,29 +20,33 @@
             <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource XxsmTextBrush}"
                        IsVisible="{Binding VersionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding VersionText}" />
-            <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center"
+            <TextBlock Classes="muted hint" VerticalAlignment="Center"
                        IsVisible="{Binding PageDateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding PageDateText}" />
           </StackPanel>
-          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+          <TextBlock Classes="muted hint"
                      IsVisible="{Binding FileText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                      Text="{Binding FileText}" />
         </StackPanel>
 
-        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,12,0,0">
           <Button Grid.Column="0" HorizontalAlignment="Left"
                   IsVisible="{Binding CanChooseAnotherFile}"
                   Command="{Binding ChooseAnotherFileCommand}"
                   Content="{DynamicResource Text.ModUpdate_ChooseAnother}" />
           <Button Grid.Column="1"
+                  IsVisible="{Binding CanHide}"
+                  Command="{Binding HideCommand}"
+                  Content="{DynamicResource Text.ModInstall_Hide}" Margin="0,0,8,0" />
+          <Button Grid.Column="2"
                   Command="{Binding CloseCommand}"
                   Content="{DynamicResource Text.ModUpdate_Cancel}" />
-          <Button Grid.Column="2" Classes="accent" Margin="8,0,0,0"
+          <Button Grid.Column="3" Classes="accent" Margin="8,0,0,0"
                   IsVisible="{Binding HasPlan}"
                   IsEnabled="{Binding CanUpdate}"
                   Command="{Binding UpdateCommand}"
                   Content="{DynamicResource Text.ModUpdate_Update}" />
-          <Button Grid.Column="2" Classes="accent" Margin="8,0,0,0"
+          <Button Grid.Column="3" Classes="accent" Margin="8,0,0,0"
                   IsVisible="{Binding IsChoosingFile}"
                   IsEnabled="{Binding CanContinue}"
                   Command="{Binding ContinueCommand}"
@@ -53,7 +56,7 @@
         <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
           <!-- Reading and downloading. -->
           <StackPanel Spacing="6" IsVisible="{Binding IsPreparing}">
-            <TextBlock Classes="muted" FontSize="12" Text="{Binding ProgressText}" />
+            <TextBlock Classes="muted hint" Text="{Binding ProgressText}" />
             <ProgressBar Height="6" Minimum="0" Maximum="100"
                          Value="{Binding ProgressPercent, FallbackValue=0}"
                          IsIndeterminate="{Binding ProgressPercent, Converter={x:Static ObjectConverters.IsNull}}"
@@ -70,7 +73,7 @@
             </StackPanel>
           </Border>
 
-          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+          <TextBlock Classes="muted hint"
                      IsVisible="{Binding FileNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                      Text="{Binding FileNote}" />
 
@@ -107,8 +110,8 @@
                           <TextBlock Grid.Column="0" Classes="mono" FontSize="12" TextTrimming="CharacterEllipsis"
                                      Text="{Binding Name}" />
                           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                            <TextBlock Classes="mono muted" FontSize="12" Text="{Binding From}" />
-                            <TextBlock Classes="muted" FontSize="12" Text="→" />
+                            <TextBlock Classes="mono muted hint" Text="{Binding From}" />
+                            <TextBlock Classes="muted hint" Text="→" />
                             <TextBlock Classes="mono" FontSize="12" Text="{Binding To}" />
                           </StackPanel>
                         </Grid>
@@ -118,7 +121,7 @@
                 </ScrollViewer>
               </StackPanel>
             </Border>
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+            <TextBlock Classes="muted hint" MaxLines="3" TextTrimming="CharacterEllipsis"
                        Text="{Binding IniMissingText}">
               <TextBlock.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -131,10 +134,10 @@
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,10,0,0" IsVisible="{Binding HasPlan}">
-          <TextBlock Classes="muted" FontSize="12"
+          <TextBlock Classes="muted hint"
                      IsVisible="{Binding UnchangedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                      Text="{Binding UnchangedText}" />
-          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+          <TextBlock Classes="muted hint"
                      Text="{DynamicResource Text.ModUpdate_Trash}" />
         </StackPanel>
 
@@ -143,7 +146,7 @@
             <panels:GameBananaFileChooserView DataContext="{Binding FileChooser}" />
           </Panel>
 
-          <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Top"
+          <TextBlock Classes="muted" VerticalAlignment="Top"
                      IsVisible="{Binding IsIdentical}"
                      Text="{DynamicResource Text.ModUpdate_Identical}" />
 

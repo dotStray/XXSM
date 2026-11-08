@@ -1,10 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Xxsm.Packs.Characters;
-using Xxsm.Packs.Installation;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Registry;
 using Xxsm.Packs.Studio;
 
 namespace Xxsm.Packs.Serialization;

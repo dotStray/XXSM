@@ -1,9 +1,3 @@
-using System.Text.Json.Serialization;
-using Xxsm.Core.Hashes;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Model;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Sorting;
 
 /// <summary>One reference from a hash to the variant that claims it.</summary>

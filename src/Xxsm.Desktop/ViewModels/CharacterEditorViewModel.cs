@@ -1,47 +1,7 @@
-using System.Collections.ObjectModel;
-using Avalonia.Media.Imaging;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Core.Mods;
-using Xxsm.Desktop.Services;
-using Xxsm.Packs.Characters;
-using Xxsm.Packs.Hashes;
-using Xxsm.Packs.Merge;
-using Xxsm.Packs.Model;
-
 namespace Xxsm.Desktop.ViewModels;
 
-/// <summary>One hash shown in the editor's hash list.</summary>
-/// <param name="Hash">The hash, lowercase.</param>
-/// <param name="Kind">Which buffer or texture it is.</param>
-public sealed record HashRowViewModel(string Hash, HashKind Kind)
-{
-    /// <summary>The kind as a label — <c>ib</c>, <c>position_vb</c>, <c>unknown</c>.</summary>
-    public string KindText => Kind switch
-    {
-        HashKind.Ib => "ib",
-        HashKind.PositionVb => "position_vb",
-        HashKind.BlendVb => "blend_vb",
-        HashKind.TexcoordVb => "texcoord_vb",
-        HashKind.DrawVb => "draw_vb",
-        HashKind.RootVs => "root_vs",
-        HashKind.Texture => "texture",
-        _ => "unknown",
-    };
-}
-
-/// <summary>A character offered as somewhere to move mods to, or as a base character.</summary>
-/// <param name="InternalName">The variant's id.</param>
-/// <param name="DisplayName">Its name.</param>
-/// <param name="ModFilesName">The folder its mods live in, when a path must be named; otherwise null.</param>
-public sealed record CharacterChoiceViewModel(
-    string InternalName, string DisplayName, string? ModFilesName = null);
-
 /// <summary>The Character Manager's panel for creating or editing a character; only the name is required.</summary>
-public sealed partial class CharacterEditorViewModel : ObservableObject, IDisposable
+public sealed partial class CharacterEditorViewModel : ObservableState, IDisposable
 {
     /// <summary>Twice the editor picture's 132px, for a sharp picture on a high-density screen.</summary>
     private const int DecodeWidthPixels = 264;
@@ -95,14 +55,11 @@ public sealed partial class CharacterEditorViewModel : ObservableObject, IDispos
         _portraits = portraits;
         _logger = (logger ?? Serilog.Core.Logger.None).ForContext<CharacterEditorViewModel>();
 
-        foreach (var choice in (data?.VisibleVariants ?? [])
+        CollectionItems.Append(BaseCharacterChoices, (data?.VisibleVariants ?? [])
                  .Where(variant => existing is null
                                    || !string.Equals(
                                        variant.InternalName, existing.InternalName, StringComparison.OrdinalIgnoreCase))
-                 .OrderBy(variant => variant.DisplayName, StringComparer.CurrentCultureIgnoreCase))
-        {
-            BaseCharacterChoices.Add(new CharacterChoiceViewModel(choice.InternalName, choice.DisplayName));
-        }
+                 .OrderBy(variant => variant.DisplayName, StringComparer.CurrentCultureIgnoreCase), choice => new CharacterChoiceViewModel(choice.InternalName, choice.DisplayName));
 
         if (existing is null)
         {
@@ -127,10 +84,10 @@ public sealed partial class CharacterEditorViewModel : ObservableObject, IDispos
                 string.Equals(choice.InternalName, baseId, StringComparison.OrdinalIgnoreCase))
             : null;
 
-        foreach (var hash in existing.Hashes.OrderBy(hash => hash.Kind).ThenBy(hash => hash.Hash, StringComparer.Ordinal))
-        {
-            Hashes.Add(new HashRowViewModel(hash.Hash, hash.Kind));
-        }
+        CollectionItems.Append(
+            Hashes,
+            existing.Hashes.OrderBy(hash => hash.Kind).ThenBy(hash => hash.Hash, StringComparer.Ordinal),
+            hash => new HashRowViewModel(hash.Hash, hash.Kind));
     }
 
     /// <summary>Whether this is creating a character rather than editing one.</summary>
@@ -276,78 +233,6 @@ public sealed partial class CharacterEditorViewModel : ObservableObject, IDispos
     /// <summary>Whether there is a folder name worth showing under the name box, not the empty fallback.</summary>
     public bool HasFolderText => Name.Trim().Length > 0 || ModFilesName.Trim().Length > 0;
 
-    /// <summary>Removes one hash from the list. Nothing is written until the editor is saved.</summary>
-    [RelayCommand]
-    private void RemoveHash(HashRowViewModel? row)
-    {
-        if (row is not null && Hashes.Remove(row))
-        {
-            RaiseHashesChanged();
-        }
-    }
-
-    /// <summary>Clears the portrait, so the initials tile is drawn instead.</summary>
-    [RelayCommand]
-    private void ClearImage()
-    {
-        ImagePath = null;
-        PendingPortrait = null;
-        PortraitError = null;
-        ReleasePortrait();
-        OnPropertyChanged(nameof(CanRemovePortrait));
-    }
-
-    /// <summary>Shows the character's current portrait, if it has one. Safe to call and forget.</summary>
-    public async Task LoadPortraitAsync()
-    {
-        if (_existing is null || _data is null || _portraits is null)
-        {
-            return;
-        }
-
-        IBitmapLease? handle;
-
-        try
-        {
-            handle = await _portraits.AcquireAsync(_data, _existing, _loadCts.Token).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        // Replaced or closed while decoding: give the lease straight back.
-        if (_disposed || PendingPortrait is not null || !string.Equals(ImagePath, _existing.Image, StringComparison.Ordinal))
-        {
-            handle?.Dispose();
-            return;
-        }
-
-        _portraitHandle = handle;
-        Portrait = handle?.Bitmap;
-    }
-
-    /// <summary>Shows a picture the user gave and keeps it to store on save; a non-picture is refused here.</summary>
-    /// <returns>A task that completes when the picture is showing, or has been refused.</returns>
-    public Task UsePortraitAsync(PreviewImageSource image)
-    {
-        ArgumentNullException.ThrowIfNull(image);
-
-        PictureReady = ShowPortraitAsync(image);
-        return PictureReady;
-    }
-
-    /// <summary>Records where the picture given in the editor was stored, before the character is written.</summary>
-    /// <param name="imageUrl">The stored copy, as a character's <c>image</c> holds it.</param>
-    public void MarkPortraitStored(string imageUrl)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(imageUrl);
-
-        ImagePath = imageUrl;
-        PendingPortrait = null;
-        OnPropertyChanged(nameof(CanRemovePortrait));
-    }
-
     /// <summary>Releases the picture the editor is showing.</summary>
     public void Dispose()
     {
@@ -362,178 +247,9 @@ public sealed partial class CharacterEditorViewModel : ObservableObject, IDispos
         ReleasePortrait();
     }
 
-    private async Task ShowPortraitAsync(PreviewImageSource image)
-    {
-        if (image.FilePath is { } file && !IModPreviewEditor.IsSupportedImage(file))
-        {
-            PortraitError = _text.Format(nameof(Strings.ModImage_Unsupported), PathDisplay.Show(file));
-            return;
-        }
-
-        byte[] bytes;
-        Bitmap decoded;
-
-        try
-        {
-            bytes = await image.ReadAsync().ConfigureAwait(true);
-
-            // Refused before decoding, from the header alone.
-            if (PictureSize.TryRead(bytes, out var size) && size.IsTooLarge)
-            {
-                PortraitError = _text.Format(nameof(Strings.ModImage_TooLarge), size.Width, size.Height);
-                return;
-            }
-
-            decoded = await Task.Run(() =>
-            {
-                using var stream = new MemoryStream(bytes);
-                return Bitmap.DecodeToWidth(stream, DecodeWidthPixels, BitmapInterpolationMode.HighQuality);
-            }).ConfigureAwait(true);
-        }
-        catch (ModOperationException exception)
-        {
-            PortraitError = exception.Message;
-            return;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // The decoder's own text says nothing to a user: logged in full, and the editor says what it means.
-            _logger.Warning(exception, "Could not decode the portrait {Source}", image.FilePath ?? "(clipboard)");
-            PortraitError = _text[nameof(Strings.CharacterEditor_Portrait_Unreadable)];
-            return;
-        }
-
-        if (_disposed)
-        {
-            decoded.Dispose();
-            return;
-        }
-
-        ReleasePortrait();
-        _ownedBitmap = decoded;
-        Portrait = decoded;
-        PendingPortrait = PreviewImageSource.FromBytes(bytes, image.Extension);
-        PortraitError = null;
-        OnPropertyChanged(nameof(CanRemovePortrait));
-    }
-
-    /// <summary>Takes the picture off screen, then lets go of it: a lease back, or its own bitmap disposed.</summary>
-    private void ReleasePortrait()
-    {
-        var owned = _ownedBitmap;
-        var handle = _portraitHandle;
-
-        _ownedBitmap = null;
-        _portraitHandle = null;
-
-        // Cleared before disposing, so the Image never draws a disposed bitmap.
-        Portrait = null;
-
-        owned?.Dispose();
-        handle?.Dispose();
-    }
-
     /// <summary>Detaches the character from the family it is an outfit of.</summary>
     [RelayCommand]
     private void ClearBaseCharacter() => SelectedBaseCharacter = null;
-
-    /// <summary>Reads the paste box, adds what it understood, and says so; an unknown kind is kept.</summary>
-    [RelayCommand]
-    private void ReadHashPaste()
-    {
-        var result = HashPaste.Parse(PastedHashes);
-
-        if (result.IsEmpty && result.Rejected.Count == 0)
-        {
-            HashPasteSummary = _text[nameof(Strings.CharacterEditor_Paste_Nothing)];
-            return;
-        }
-
-        var added = Add(result.Entries);
-
-        HashPasteSummary = Describe(added, result.Hashes.Count - added, result.Rejected.Count);
-
-        if (added > 0)
-        {
-            PastedHashes = string.Empty;
-        }
-    }
-
-    /// <summary>Makes these the character's whole hash list, as the text editor saves; the paste box adds.</summary>
-    public void ReplaceHashes(IReadOnlyList<PackHashEntry> entries)
-    {
-        ArgumentNullException.ThrowIfNull(entries);
-
-        Hashes.Clear();
-
-        foreach (var entry in entries)
-        {
-            if (!Hashes.Any(row =>
-                    string.Equals(row.Hash, entry.Hash, StringComparison.OrdinalIgnoreCase)
-                    && row.Kind == entry.Kind))
-            {
-                Hashes.Add(new HashRowViewModel(entry.Hash, entry.Kind));
-            }
-        }
-
-        RaiseHashesChanged();
-    }
-
-    /// <summary>Adds hashes the editor was handed, from a paste or from a mod, skipping duplicates.</summary>
-    public int Add(IReadOnlyList<PackHashEntry> entries)
-    {
-        ArgumentNullException.ThrowIfNull(entries);
-
-        var added = 0;
-
-        foreach (var entry in entries)
-        {
-            if (Hashes.Any(row =>
-                    string.Equals(row.Hash, entry.Hash, StringComparison.OrdinalIgnoreCase)
-                    && row.Kind == entry.Kind))
-            {
-                continue;
-            }
-
-            Hashes.Add(new HashRowViewModel(entry.Hash, entry.Kind));
-            added++;
-        }
-
-        if (added > 0)
-        {
-            RaiseHashesChanged();
-        }
-
-        return added;
-    }
-
-    /// <summary>Says what a read of hashes produced, for the line under the paste box.</summary>
-    /// <param name="added">How many were added.</param>
-    /// <param name="duplicates">How many were already there.</param>
-    /// <param name="rejected">How many were not hashes.</param>
-    public string Describe(int added, int duplicates, int rejected)
-    {
-        var parts = new List<string>
-        {
-            _text.Format(nameof(Strings.CharacterEditor_Paste_Added), _text.Hashes(added)),
-        };
-
-        if (duplicates > 0)
-        {
-            parts.Add(_text.Format(nameof(Strings.CharacterEditor_Paste_Duplicates), duplicates));
-        }
-
-        if (rejected > 0)
-        {
-            parts.Add(_text.Format(nameof(Strings.CharacterEditor_Paste_Rejected), rejected));
-        }
-
-        return string.Join(" ", parts);
-    }
-
-    /// <summary>The hashes the editor holds, as entries for the Character Manager.</summary>
-    public IReadOnlyList<PackHashEntry> HashEntries() =>
-        [.. Hashes.Select(row => new PackHashEntry { Kind = row.Kind, Hash = row.Hash })];
 
     /// <summary>What creating this character asks for.</summary>
     public NewCharacter ToNewCharacter() => new()
@@ -593,24 +309,6 @@ public sealed partial class CharacterEditorViewModel : ObservableObject, IDispos
         };
     }
 
-    /// <summary>The hashes the user added that the variant does not already have.</summary>
-    public IReadOnlyList<PackHashEntry> AddedHashes() =>
-    [
-        .. HashEntries().Where(entry => _existing is null
-                                        || !_existing.Hashes.Any(existing => Same(existing, entry))),
-    ];
-
-    /// <summary>The hashes the variant has that the user removed from the list.</summary>
-    public IReadOnlyList<string> RemovedHashes() =>
-    [
-        .. (_existing?.Hashes ?? [])
-            .Where(existing => !Hashes.Any(row =>
-                string.Equals(row.Hash, existing.Hash, StringComparison.OrdinalIgnoreCase)
-                && row.Kind == existing.Kind))
-            .Select(existing => existing.Hash)
-            .Distinct(StringComparer.OrdinalIgnoreCase),
-    ];
-
     private static bool Same(PackHashEntry left, PackHashEntry right) =>
         string.Equals(left.Hash, right.Hash, StringComparison.OrdinalIgnoreCase) && left.Kind == right.Kind;
 
@@ -625,30 +323,12 @@ public sealed partial class CharacterEditorViewModel : ObservableObject, IDispos
 
     partial void OnNameChanged(string value)
     {
-        OnPropertyChanged(nameof(CanSave));
-        OnPropertyChanged(nameof(EffectiveInternalName));
-        OnPropertyChanged(nameof(FolderText));
-        OnPropertyChanged(nameof(HasFolderText));
+        OnPropertiesChanged(nameof(CanSave), nameof(EffectiveInternalName), nameof(FolderText), nameof(HasFolderText));
         Notice = null;
     }
 
     partial void OnInternalNameChanged(string value)
-    {
-        OnPropertyChanged(nameof(EffectiveInternalName));
-        OnPropertyChanged(nameof(FolderText));
-    }
+    => OnPropertiesChanged(nameof(EffectiveInternalName), nameof(FolderText));
 
-    partial void OnImagePathChanged(string? value) => OnPropertyChanged(nameof(CanRemovePortrait));
-
-    partial void OnModFilesNameChanged(string value)
-    {
-        OnPropertyChanged(nameof(FolderText));
-        OnPropertyChanged(nameof(HasFolderText));
-    }
-
-    private void RaiseHashesChanged()
-    {
-        OnPropertyChanged(nameof(HasHashes));
-        OnPropertyChanged(nameof(HashesText));
-    }
+    partial void OnModFilesNameChanged(string value) => OnPropertiesChanged(nameof(FolderText), nameof(HasFolderText));
 }

@@ -1,8 +1,3 @@
-using Serilog;
-using Xxsm.Core;
-using Xxsm.Core.Io;
-using Xxsm.Packs.Serialization;
-
 namespace Xxsm.Packs.Merge;
 
 /// <summary>Keeps each game's <em>What's new</em> list, what its last pack update changed, between runs.</summary>

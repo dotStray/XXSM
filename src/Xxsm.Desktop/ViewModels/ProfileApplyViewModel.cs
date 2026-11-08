@@ -1,17 +1,10 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Xxsm.Core.Profiles;
-
 namespace Xxsm.Desktop.ViewModels;
 
 /// <summary>"Apply Evening?": what a profile would switch on and off, whole, before anything is switched.</summary>
 public sealed partial class ProfileApplyViewModel(
     ITextCatalogue text,
-    Func<ProfileApplyPlan, Task> apply) : ObservableObject
+    Func<ProfileApplyPlan, Task> apply) : ObservableState
 {
-    private readonly ITextCatalogue _text = text;
-    private readonly Func<ProfileApplyPlan, Task> _apply = apply;
     private ProfileApplyPlan? _plan;
 
     /// <summary>Whether the panel is on screen.</summary>
@@ -81,9 +74,9 @@ public sealed partial class ProfileApplyViewModel(
 
         Show(
             plan,
-            _text.Format(nameof(Strings.ProfileApply_Heading), plan.Profile.Name),
-            _text[nameof(Strings.ProfileApply_Body)],
-            _text.Format(nameof(Strings.ProfileApply_Nothing), plan.Profile.Name));
+            text.Format(nameof(Strings.ProfileApply_Heading), plan.Profile.Name),
+            text[nameof(Strings.ProfileApply_Body)],
+            text.Format(nameof(Strings.ProfileApply_Nothing), plan.Profile.Name));
     }
 
     /// <summary>Shows what switching every mod off would do: the same lists, its own words.</summary>
@@ -94,9 +87,9 @@ public sealed partial class ProfileApplyViewModel(
 
         Show(
             plan,
-            _text[nameof(Strings.AllOff_Heading)],
-            _text[nameof(Strings.AllOff_Body)],
-            _text[nameof(Strings.AllOff_Nothing)]);
+            text[nameof(Strings.AllOff_Heading)],
+            text[nameof(Strings.AllOff_Body)],
+            text[nameof(Strings.AllOff_Nothing)]);
     }
 
     private void Show(ProfileApplyPlan plan, string heading, string body, string nothing)
@@ -108,20 +101,17 @@ public sealed partial class ProfileApplyViewModel(
         Fill(SwitchOn, plan.Switches.Where(change => change.Enable).Select(change => change.Mod.DisplayName));
         Fill(SwitchOff, plan.Switches.Where(change => !change.Enable).Select(change => change.Mod.DisplayName));
         Fill(Missing, plan.Missing.Select(entry => entry.Name is { Length: > 0 } name ? name : entry.Path));
-        Fill(Copies, plan.Copies.Select(copy => _text.Format(
+        Fill(Copies, plan.Copies.Select(copy => text.Format(
             nameof(Strings.ProfileApply_Copy), copy.Chosen.DisplayName, copy.Chosen.VariantFolderName ?? copy.Chosen.Name)));
 
-        SwitchOnLabel = _text.Format(nameof(Strings.ProfileApply_On), _text.Mods(SwitchOn.Count));
-        SwitchOffLabel = _text.Format(nameof(Strings.ProfileApply_Off), _text.Mods(SwitchOff.Count));
-        MissingLabel = _text.Format(nameof(Strings.ProfileApply_Missing), _text.Mods(Missing.Count));
-        ApplyText = _text.Format(nameof(Strings.ProfileApply_Apply), _text.Mods(plan.Switches.Count));
+        SwitchOnLabel = text.Format(nameof(Strings.ProfileApply_On), text.Mods(SwitchOn.Count));
+        SwitchOffLabel = text.Format(nameof(Strings.ProfileApply_Off), text.Mods(SwitchOff.Count));
+        MissingLabel = text.Format(nameof(Strings.ProfileApply_Missing), text.Mods(Missing.Count));
+        ApplyText = text.Format(nameof(Strings.ProfileApply_Apply), text.Mods(plan.Switches.Count));
         CanApply = !plan.IsEmpty;
         NothingText = plan.IsEmpty ? nothing : null;
 
-        OnPropertyChanged(nameof(HasSwitchOn));
-        OnPropertyChanged(nameof(HasSwitchOff));
-        OnPropertyChanged(nameof(HasMissing));
-        OnPropertyChanged(nameof(HasCopies));
+        OnPropertiesChanged(nameof(HasSwitchOn), nameof(HasSwitchOff), nameof(HasMissing), nameof(HasCopies));
 
         IsOpen = true;
     }
@@ -144,16 +134,9 @@ public sealed partial class ProfileApplyViewModel(
         }
 
         Close();
-        return _apply(plan);
+        return apply(plan);
     }
 
     private static void Fill(ObservableCollection<string> target, IEnumerable<string> items)
-    {
-        target.Clear();
-
-        foreach (var item in items)
-        {
-            target.Add(item);
-        }
-    }
+    => CollectionItems.Replace(target, () => items);
 }

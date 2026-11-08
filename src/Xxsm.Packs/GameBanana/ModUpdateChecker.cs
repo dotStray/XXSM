@@ -1,8 +1,3 @@
-using Serilog;
-using Xxsm.Core.GameBanana;
-using Xxsm.Core.Mods;
-using Xxsm.Core.Settings;
-
 namespace Xxsm.Packs.GameBanana;
 
 /// <summary>What is known about one mod's version against its page.</summary>
@@ -66,41 +61,6 @@ public sealed record ModUpdateReport
     public bool HasUpdates => Updates.Count > 0;
 }
 
-/// <summary>Compares installed mods against their GameBanana pages. Never downloads anything.</summary>
-public interface IModUpdateChecker
-{
-    /// <summary>Asks GameBanana about every linked mod that is due; one failing mod does not stop the rest.</summary>
-    /// <param name="modsDirectory">The game's Mods folder.</param>
-    /// <param name="force">True to ignore the interval and the cache, though never sooner than
-    /// <see cref="ModUpdateChecker.RecheckFloor"/>.</param>
-    /// <param name="progress">Told each mod's name as it is asked about.</param>
-    /// <param name="cancellationToken">Cancels the run. Whatever was already written stays written.</param>
-    /// <exception cref="GameBananaDisabledException">GameBanana support is switched off.</exception>
-    /// <exception cref="Xxsm.Core.ModOperationException">The Mods folder could not be read.</exception>
-    Task<ModUpdateReport> CheckAsync(
-        string modsDirectory,
-        bool force = false,
-        IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Reads the marks left by previous runs, without the network; works with GameBanana off.</summary>
-    Task<IReadOnlyList<ModUpdateStatus>> ReadAsync(
-        string modsDirectory, CancellationToken cancellationToken = default);
-
-    /// <summary>Skips the update: clears the mark and accepts the page as it is now, so only a later change marks it again.</summary>
-    Task<bool> AcceptAsync(string modFolder, CancellationToken cancellationToken = default);
-
-    /// <summary>Marks a linked mod as having an update without asking GameBanana: a tool to see the mark.</summary>
-    /// <param name="modFolder">The mod's own folder. It must already be linked to a page.</param>
-    /// <param name="latestVersion">What to show as the newer version, or null for none.</param>
-    /// <param name="cancellationToken">Cancels before anything is written.</param>
-    /// <returns>False when the mod is not linked to a GameBanana page.</returns>
-    /// <exception cref="GameBananaDeveloperToolsOffException"><c>gameBanana.developerTools</c> is not switched
-    /// on.</exception>
-    Task<bool> PretendAsync(
-        string modFolder, string? latestVersion, CancellationToken cancellationToken = default);
-}
-
 /// <summary>The default <see cref="IModUpdateChecker"/>.</summary>
 public sealed class ModUpdateChecker(
     IModRepository mods,
@@ -112,10 +72,6 @@ public sealed class ModUpdateChecker(
 {
     /// <summary>The least time between two questions about one mod, even when the user presses Check now.</summary>
     public static TimeSpan RecheckFloor { get; } = TimeSpan.FromMinutes(30);
-
-    private readonly IModRepository _mods = mods;
-    private readonly IModConfigStore _configs = configs;
-    private readonly IGameBananaClient _client = client;
     private readonly IAppSettingsStore _settings = settings;
     private readonly ILogger _logger = logger.ForContext<ModUpdateChecker>();
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -179,7 +135,7 @@ public sealed class ModUpdateChecker(
 
             try
             {
-                var page = await _client.GetModAsync(modId, force, cancellationToken).ConfigureAwait(false);
+                var page = await client.GetModAsync(modId, force, cancellationToken).ConfigureAwait(false);
                 var hasUpdate = IsNewer(info, mod.Config?.Version, page);
 
                 status = new ModUpdateStatus(
@@ -267,7 +223,7 @@ public sealed class ModUpdateChecker(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modFolder);
 
-        var existing = await _configs.ReadAsync(modFolder, cancellationToken).ConfigureAwait(false);
+        var existing = await configs.ReadAsync(modFolder, cancellationToken).ConfigureAwait(false);
 
         if (existing?.GameBanana is not { } info || info.UpdateAvailable != true)
         {
@@ -276,7 +232,7 @@ public sealed class ModUpdateChecker(
 
         // Now becomes the baseline: the page as it is is accepted, and only a later change marks it again.
         var now = _time.GetUtcNow();
-        await _configs.UpdateAsync(
+        await configs.UpdateAsync(
             modFolder,
             config => config with
             {
@@ -308,7 +264,7 @@ public sealed class ModUpdateChecker(
             throw new GameBananaDeveloperToolsOffException();
         }
 
-        var existing = await _configs.ReadAsync(modFolder, cancellationToken).ConfigureAwait(false);
+        var existing = await configs.ReadAsync(modFolder, cancellationToken).ConfigureAwait(false);
 
         if (existing?.GameBanana?.ModId is not > 0)
         {
@@ -316,7 +272,7 @@ public sealed class ModUpdateChecker(
         }
 
         // Not LastChecked: this was not a check.
-        await _configs.UpdateAsync(
+        await configs.UpdateAsync(
             modFolder,
             config => config with
             {
@@ -358,7 +314,7 @@ public sealed class ModUpdateChecker(
     {
         try
         {
-            await _configs.UpdateAsync(
+            await configs.UpdateAsync(
                 modFolder,
                 config => config with
                 {
@@ -383,7 +339,7 @@ public sealed class ModUpdateChecker(
     private async Task<IReadOnlyList<InstalledMod>> LinkedAsync(
         string modsDirectory, CancellationToken cancellationToken)
     {
-        var inventory = await _mods.ScanAsync(modsDirectory, cancellationToken).ConfigureAwait(false);
+        var inventory = await mods.ScanAsync(modsDirectory, cancellationToken).ConfigureAwait(false);
 
         return
         [
