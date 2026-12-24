@@ -26,8 +26,7 @@ internal static partial class ModOperationCommands
         var folder = CliOptions.Argument<string>("folder", "The mod folder to move.");
         var variant = CliOptions.Argument<string>("variant", "The character folder to move it into, by name.");
 
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         return new Command(
             "move",
             "Move a mod under a different character, and remember you filed it there so auto-sort leaves it alone.")
@@ -162,8 +161,7 @@ internal static partial class ModOperationCommands
         var source = CliOptions.Argument<string>("folder", "The folder to install. Left untouched.");
         var variant = CliOptions.Argument<string>("variant", "The character folder to install it under, by name.");
 
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var name = CliOptions.Option<string?>("--name",
             "The name to give the installed mod. Defaults to the source folder's own name.");
 

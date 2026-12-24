@@ -33,8 +33,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateList()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         return new Command("list", "List the profiles saved for a Mods folder.") { mods, game }
             .SetServiceAction(async (parse, provider, cancellationToken) =>
         {
@@ -82,8 +81,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateShow()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var profile = ProfileArgument();
         return new Command("show", "List the mods a profile switches on.") { profile, mods, game }
             .SetServiceAction(async (parse, provider, cancellationToken) =>
@@ -135,11 +133,7 @@ internal static partial class ProfileCommand
     {
         var report = Report(profile, withEntries: false);
 
-        return CliOutput.WriteReport(parse, report, () =>
-        {
-            WriteProfile(report);
-            return 0;
-        });
+        return CliOutput.WriteReport(parse, report, WriteProfile);
     }
 
     private static void WriteProfile(ProfileReport report) =>

@@ -17,6 +17,14 @@ internal static class CliOutput
         return writeHuman();
     }
 
+    /// <summary>Writes a successful report in the requested format.</summary>
+    public static int WriteReport<T>(ParseResult parse, T report, Action<T> writeHuman) where T : notnull =>
+        WriteReport(parse, report, () =>
+        {
+            writeHuman(report);
+            return 0;
+        });
+
     /// <summary>Writes a two-column table with the labels aligned.</summary>
     /// <param name="rows">Label and value pairs. An empty label writes a blank line.</param>
     public static void WriteRows(IReadOnlyList<(string Label, string Value)> rows)

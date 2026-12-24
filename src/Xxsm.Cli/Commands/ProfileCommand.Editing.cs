@@ -5,8 +5,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateSave()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var name = CliOptions.Argument<string>("name", "What to call the new profile.");
         var empty = CliOptions.Option<bool>("--empty",
             "Save a profile with no mods in it, whatever is on now. Applying it switches every mod off.");
@@ -35,8 +34,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateUpdate()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var profile = ProfileArgument();
         return new Command("update", "Save which mods are switched on now over an existing profile.")
         {
@@ -70,8 +68,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateAdd()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var profile = ProfileArgument();
         var folders = ModsArgument("Each mod's folder, switched on or off: a path, or one inside the Mods folder such as Klee/Red.");
         return new Command(
@@ -102,8 +99,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateRemove()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var profile = ProfileArgument();
         var folders = ModsArgument(
             "Each mod to take out: its folder, or the path `profile show` lists, which is the only way to name a mod that has gone.");
@@ -155,8 +151,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateReplace()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var profile = ProfileArgument();
         var old = CliOptions.Argument<string>("old",
             "The mod to replace: its folder, or the path `profile show` lists, which is how to name one that has gone.");
@@ -238,8 +233,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateRename()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var profile = ProfileArgument();
         var name = CliOptions.Argument<string>("new-name", "The profile's new name.");
         return new Command("rename", "Give a profile a different name.") { profile, name, mods, game }
@@ -258,8 +252,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateLock(bool readOnly)
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var profile = ProfileArgument();
         return new Command(
             readOnly ? "lock" : "unlock",
@@ -285,8 +278,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateDelete()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var profile = ProfileArgument();
         return new Command("delete", "Move a profile to the trash. It can be restored.") { profile, mods, game }
             .SetServiceAction(async (parse, provider, cancellationToken) =>

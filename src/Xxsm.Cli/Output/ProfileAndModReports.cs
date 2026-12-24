@@ -154,8 +154,6 @@ internal sealed record ModImportRowReport(
     bool FollowTag,
     string? Problem);
 
-// Replaced by the shared FailureReport above.
-
 /// <summary><c>xxsm mod import</c>.</summary>
 internal sealed record ModImportReport(
     string ModsDirectory,

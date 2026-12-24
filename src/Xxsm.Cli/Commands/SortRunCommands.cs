@@ -140,8 +140,7 @@ internal static class SortRunCommands
 
     private static Command CreateUndo()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var run = CliOptions.Option<string?>("--run",
             "The run to undo. Defaults to the most recent one that has not been undone.");
 
@@ -193,8 +192,7 @@ internal static class SortRunCommands
 
     private static Command CreateRuns()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         return new Command("runs", "List the sort runs recorded in a Mods folder.")
         {
             mods,

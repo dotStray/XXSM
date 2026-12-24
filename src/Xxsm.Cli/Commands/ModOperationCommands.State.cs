@@ -5,8 +5,7 @@ internal static partial class ModOperationCommands
 
     private static Command CreateList()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         return new Command("list", "List the mods in a Mods folder.") { mods, game }
             .SetServiceAction(async (parse, provider, cancellationToken) =>
         {
@@ -21,11 +20,7 @@ internal static partial class ModOperationCommands
 
             var report = ModsReportBuilder.Build(inventory, knownVariants: null);
 
-            return CliOutput.WriteReport(parse, report, () =>
-            {
-                ModsReportBuilder.WriteHuman(report);
-                return 0;
-            });
+            return CliOutput.WriteReport(parse, report, ModsReportBuilder.WriteHuman);
         });
     }
 
@@ -55,8 +50,7 @@ internal static partial class ModOperationCommands
     /// <summary><c>xxsm mod disable-all</c>: every mod off as one run, undone with <c>xxsm switches undo</c>.</summary>
     private static Command CreateDisableAll()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var dryRun = CliOptions.Option<bool>("--dry-run", "Show what would be switched off and change nothing.");
 
         return new Command(

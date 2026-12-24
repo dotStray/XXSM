@@ -9,8 +9,7 @@ internal static class ModExportCommand
         var destination = CliOptions.Argument<string>("destination",
             "The folder to make the export in. A new folder is made inside it; nothing there is touched.");
 
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
 
         var enabledOnly = CliOptions.Option<bool>("--enabled-only", "Copy only the mods that are switched on.");
 

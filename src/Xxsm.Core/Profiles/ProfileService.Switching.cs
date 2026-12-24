@@ -30,11 +30,9 @@ public sealed partial class ProfileService
         };
     }
 
-    /// <summary>Which mod each entry means: by id, then by path; among copies, the one at its path first.</summary>
-    /// <returns>Each entry's mod or null, the mods wanted on, the entries naming nothing, and those with
-    /// copies.</returns>
-    private static (InstalledMod?[] Chosen, HashSet<string> Wanted, List<ModProfileEntry> Missing, List<ProfileCopy> Copies) Match(
-        string root, IReadOnlyList<ModProfileEntry> entries, IReadOnlyList<InstalledMod> mods)
+    private sealed record MatchIndex(Dictionary<string, List<InstalledMod>> ById, Dictionary<string, List<InstalledMod>> ByPath);
+
+    private static MatchIndex IndexMods(string root, IReadOnlyList<InstalledMod> mods)
     {
         var byId = mods
             .Where(mod => mod.Config?.Id is { Length: > 0 })
@@ -44,6 +42,16 @@ public sealed partial class ProfileService
         var byPath = mods
             .GroupBy(mod => IdentityPath(root, mod), PathComparer.Instance)
             .ToDictionary(group => group.Key, group => group.ToList(), PathComparer.Instance);
+        return new MatchIndex(byId, byPath);
+    }
+
+    /// <summary>Which mod each entry means: by id, then by path; among copies, the one at its path first.</summary>
+    /// <returns>Each entry's mod or null, the mods wanted on, the entries naming nothing, and those with
+    /// copies.</returns>
+    private static (InstalledMod?[] Chosen, HashSet<string> Wanted, List<ModProfileEntry> Missing, List<ProfileCopy> Copies) Match(
+        string root, IReadOnlyList<ModProfileEntry> entries, IReadOnlyList<InstalledMod> mods, MatchIndex? shared = null)
+    {
+        var (byId, byPath) = shared ?? IndexMods(root, mods);
 
         // Exact on purpose: ext4 keeps Klee/Red and klee/Red apart, and wanting one must not keep the other on.
         var wanted = new HashSet<string>(StringComparer.Ordinal);

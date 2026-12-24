@@ -49,8 +49,6 @@ public sealed record SortRunRowReport(
     string Reason,
     string? MovedTo);
 
-// Moved to ProfileAndModReports.cs as the shared FailureReport.
-
 /// <summary>What undoing a sort run did.</summary>
 /// <param name="RunId">The run that was undone.</param>
 /// <param name="RestoredCount">How many mods were put back.</param>

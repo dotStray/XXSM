@@ -69,16 +69,7 @@ internal static class ModDownloadCommands
                 removed,
                 [.. downloads.Jobs.Select(Describe)]);
 
-            if (parse.GetValue(GlobalOptions.Json))
-            {
-                CliJson.Write(report);
-
-                return 0;
-            }
-
-            Write(report);
-
-            return 0;
+            return CliOutput.WriteReport(parse, report, Write);
         });
     }
 

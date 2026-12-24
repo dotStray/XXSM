@@ -13,8 +13,7 @@ internal static class SwitchesCommand
 
     private static Command CreateList()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         return new Command("list", "List the runs recorded in a Mods folder, newest first.") { mods, game }
             .SetServiceAction(async (parse, provider, cancellationToken) =>
         {
@@ -70,8 +69,7 @@ internal static class SwitchesCommand
 
     private static Command CreateUndo()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var run = CliOptions.Option<string?>("--run",
             "The run to undo. Defaults to the most recent one that has not been undone.");
 

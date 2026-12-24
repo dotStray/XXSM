@@ -80,11 +80,7 @@ internal static class ScanCommand
                 [.. data.Diagnostics.Select(PackCommand.Map)],
                 modsReport);
 
-            return CliOutput.WriteReport(parse, report, () =>
-            {
-                WriteHuman(report);
-                return 0;
-            });
+            return CliOutput.WriteReport(parse, report, WriteHuman);
         });
     }
 

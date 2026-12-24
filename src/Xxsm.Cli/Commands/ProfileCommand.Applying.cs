@@ -5,8 +5,7 @@ internal static partial class ProfileCommand
 
     private static Command CreateApply()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
         var profile = ProfileArgument();
         var dryRun = CliOptions.Option<bool>("--dry-run", "Show what would be switched and change nothing.");
 

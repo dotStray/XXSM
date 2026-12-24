@@ -152,11 +152,7 @@ internal static partial class ConfigCommand
                     new ConfigDirectoryReport("logs", paths.LogsDirectory),
                 ]);
 
-            return CliOutput.WriteReport(parse, report, () =>
-            {
-                WriteHuman(report);
-                return 0;
-            });
+            return CliOutput.WriteReport(parse, report, WriteHuman);
         });
     }
 

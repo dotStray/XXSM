@@ -11,8 +11,7 @@ internal static partial class ModGameBananaCommands
         var folder = CliOptions.Argument<string>("folder",
             "The mod's own folder. It must be linked to a GameBanana page.");
 
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
 
         var fileId = CliOptions.Option<long?>("--file",
             "Which of the page's files, by its id. Without it, the one the mod came from, or the "
@@ -122,8 +121,7 @@ internal static partial class ModGameBananaCommands
     /// <summary><c>xxsm mod updates</c>: what has a newer version; no network without <c>--check</c>.</summary>
     private static Command CreateUpdates()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
 
         var check = CliOptions.Option<bool>("--check",
             "Ask GameBanana about every mod that is due. Without it, only what is already known is shown.");

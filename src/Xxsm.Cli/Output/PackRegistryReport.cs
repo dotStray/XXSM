@@ -144,9 +144,6 @@ public sealed record PackRemovalReport(
     IReadOnlyList<PackTrashedReport> Trashed,
     string? Record);
 
-// SkipReport (a mod a character or pack restore could not move back)
-// moved to CharacterReport.cs as the shared SkipReport.
-
 /// <summary>What <c>xxsm pack restore</c> put back.</summary>
 /// <param name="GameId">The game.</param>
 /// <param name="Restored">Everything that came back.</param>

@@ -11,8 +11,7 @@ internal static partial class ModOperationCommands
         Func<IModFileOperations, string, string, CancellationToken, Task<ModOperationResult>> delete)
     {
         var folder = CliOptions.Argument<string>("folder", folderDescription);
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
 
         return new Command(name, description)
         {
@@ -40,8 +39,7 @@ internal static partial class ModOperationCommands
     {
         var folder = CliOptions.Argument<string>("folder",
             "The .xxsm-trash folder inside the Mods folder, as 'xxsm mod list' reported it.");
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
 
         return new Command(
             "move-trash-out",
@@ -84,8 +82,7 @@ internal static partial class ModOperationCommands
     /// <summary><c>xxsm mod tidy-leftovers</c>: spares to the trash, a mod under a working name put back.</summary>
     private static Command CreateTidyLeftovers()
     {
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
 
         return new Command(
             "tidy-leftovers",

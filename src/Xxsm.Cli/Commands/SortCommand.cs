@@ -114,11 +114,7 @@ internal static class SortCommand
                         c.VariantId, c.FamilyId, c.Score, c.FamilyScore, c.MatchedHashes, c.FamilyUniqueMatches)),
                 ]);
 
-            return CliOutput.WriteReport(parse, report, () =>
-            {
-                WriteExplain(report);
-                return 0;
-            });
+            return CliOutput.WriteReport(parse, report, WriteExplain);
         });
     }
 

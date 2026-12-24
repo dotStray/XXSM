@@ -11,12 +11,13 @@ public sealed partial class ProfileService
         var list = await ListAsync(root, cancellationToken).ConfigureAwait(false);
         inventory ??= await repository.ScanAsync(root, cancellationToken).ConfigureAwait(false);
         var mods = inventory.AllMods.ToList();
+        var shared = list.Profiles.Count > 0 ? IndexMods(root, mods) : null;
 
         return
         [
             .. list.Profiles.Select(profile =>
             {
-                var chosen = Match(root, profile.Enabled, mods).Chosen;
+                var chosen = Match(root, profile.Enabled, mods, shared).Chosen;
 
                 return new ProfileContents(
                     profile,
@@ -78,14 +79,9 @@ public sealed partial class ProfileService
             return new ProfileEditResult(profile, [], byFolder, alreadyThere);
         }
 
-        var updated = profile with
-        {
-            SchemaVersion = ModProfile.CurrentSchemaVersion,
-            UpdatedAt = time.GetUtcNow(),
-            Enabled = [.. profile.Enabled, .. added],
-        };
-
-        await WriteAsync(root, updated, cancellationToken).ConfigureAwait(false);
+        var updated = await SaveEntriesAsync(
+            root, profile, [.. profile.Enabled, .. added], cancellationToken)
+            .ConfigureAwait(false);
 
         _logger.Information(
             "Added {Count} mods to profile {Name} ({Id}): {Mods}",
@@ -116,14 +112,9 @@ public sealed partial class ProfileService
             return new ProfileEditResult(profile, [], [], entries.Count);
         }
 
-        var updated = profile with
-        {
-            SchemaVersion = ModProfile.CurrentSchemaVersion,
-            UpdatedAt = time.GetUtcNow(),
-            Enabled = [.. profile.Enabled, .. added],
-        };
-
-        await WriteAsync(root, updated, cancellationToken).ConfigureAwait(false);
+        var updated = await SaveEntriesAsync(
+            root, profile, [.. profile.Enabled, .. added], cancellationToken)
+            .ConfigureAwait(false);
 
         _logger.Information(
             "Put {Count} entries back in profile {Name} ({Id}): {Mods}",
@@ -154,14 +145,9 @@ public sealed partial class ProfileService
             return new ProfileEditResult(profile, [], [], 0);
         }
 
-        var updated = profile with
-        {
-            SchemaVersion = ModProfile.CurrentSchemaVersion,
-            UpdatedAt = time.GetUtcNow(),
-            Enabled = [.. profile.Enabled.Where(existing => !removed.Contains(existing))],
-        };
-
-        await WriteAsync(root, updated, cancellationToken).ConfigureAwait(false);
+        var updated = await SaveEntriesAsync(
+            root, profile, [.. profile.Enabled.Where(existing => !removed.Contains(existing))], cancellationToken)
+            .ConfigureAwait(false);
 
         _logger.Information(
             "Removed {Count} mods from profile {Name} ({Id}): {Mods}",
@@ -236,14 +222,7 @@ public sealed partial class ProfileService
         var entries = profile.Enabled.ToList();
         entries[index] = replacement;
 
-        var updated = profile with
-        {
-            SchemaVersion = ModProfile.CurrentSchemaVersion,
-            UpdatedAt = time.GetUtcNow(),
-            Enabled = entries,
-        };
-
-        await WriteAsync(root, updated, cancellationToken).ConfigureAwait(false);
+        var updated = await SaveEntriesAsync(root, profile, entries, cancellationToken).ConfigureAwait(false);
 
         _logger.Information(
             "Replaced {Old} with {New} in profile {Name} ({Id})",
@@ -252,6 +231,20 @@ public sealed partial class ProfileService
             profile.Name,
             profile.Id);
 
+        return updated;
+    }
+
+    private async Task<ModProfile> SaveEntriesAsync(
+        string root, ModProfile profile, IReadOnlyList<ModProfileEntry> entries, CancellationToken cancellationToken)
+    {
+        var updated = profile with
+        {
+            SchemaVersion = ModProfile.CurrentSchemaVersion,
+            UpdatedAt = time.GetUtcNow(),
+            Enabled = entries,
+        };
+
+        await WriteAsync(root, updated, cancellationToken).ConfigureAwait(false);
         return updated;
     }
 

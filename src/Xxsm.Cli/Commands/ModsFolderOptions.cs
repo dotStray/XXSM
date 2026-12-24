@@ -3,6 +3,9 @@ namespace Xxsm.Cli.Commands;
 /// <summary>The <c>--mods</c> / <c>--game</c> pair: the folder given, else the one saved for the game.</summary>
 internal static class ModsFolderOptions
 {
+    /// <summary>Fresh options for a command that accepts either folder or game.</summary>
+    public static (Option<string?> Mods, Option<string?> Game) Pair() => (Mods(), Game());
+
     /// <summary>The Mods folder to act on.</summary>
     public static Option<string?> Mods() => new("--mods")
     {

@@ -43,8 +43,7 @@ internal static class ModCommand
         var folder = CliOptions.Argument<string?>("folder",
             "A single mod folder. Omit it to report every mod in a Mods folder.", arity: ArgumentArity.ZeroOrOne);
 
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
 
         return new Command("preview", "Show which image a mod's thumbnail would come from.")
         {
@@ -78,11 +77,7 @@ internal static class ModCommand
                 }
             }
 
-            return CliOutput.WriteReport(parse, rows, () =>
-            {
-                WritePreviews(rows);
-                return 0;
-            });
+            return CliOutput.WriteReport(parse, rows, WritePreviews);
         });
     }
 
@@ -193,11 +188,7 @@ internal static class ModCommand
                             : null)),
                 ]);
 
-            return CliOutput.WriteReport(parse, report, () =>
-            {
-                WriteHuman(report);
-                return 0;
-            });
+            return CliOutput.WriteReport(parse, report, WriteHuman);
         });
     }
 

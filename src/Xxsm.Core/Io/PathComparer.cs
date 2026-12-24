@@ -28,6 +28,12 @@ public sealed class PathComparer : IEqualityComparer<string>, IComparer<string>
 
         var value = path.Replace('\\', '/');
 
+        if (!value.EndsWith('/') && !value.EndsWith('.') &&
+            !value.Contains("//", StringComparison.Ordinal) && !value.Contains("./", StringComparison.Ordinal))
+        {
+            return value;
+        }
+
         var isRooted = value.StartsWith('/');
 
         var segments = value.Split('/', StringSplitOptions.RemoveEmptyEntries);

@@ -132,37 +132,22 @@ public sealed partial class ModSorter(ILogger logger) : IModSorter
         IReadOnlyList<string> extracted,
         List<PrunedHash> prunedMatches,
         IReadOnlyList<SortCandidate> candidates,
-        string explanation) => new()
-        {
-            Root = signals.Root,
-            VariantId = null,
-            FamilyId = null,
-            DecidedBy = SortDecidedBy.Unsorted,
-            Confidence = 0,
-            IsAmbiguous = true,
-            IsDefaultVariantFallback = false,
-            MemberDecidedByName = false,
-            MatchedVariantHasNoHashes = false,
-            RunnerUpVariantId = null,
-            Candidates = candidates,
-            ExtractedHashes = extracted,
-            PrunedMatches = prunedMatches,
-            Explanation = explanation,
-        };
+        string explanation) => Unsorted(signals, extracted, prunedMatches, candidates, explanation, ambiguous: true);
 
     private static SortDecision Unsorted(
         ModSignals signals,
         IReadOnlyList<string> extracted,
         List<PrunedHash> prunedMatches,
         IReadOnlyList<SortCandidate> candidates,
-        string explanation) => new()
+        string explanation,
+        bool ambiguous = false) => new()
         {
             Root = signals.Root,
             VariantId = null,
             FamilyId = null,
             DecidedBy = SortDecidedBy.Unsorted,
             Confidence = 0,
-            IsAmbiguous = false,
+            IsAmbiguous = ambiguous,
             IsDefaultVariantFallback = false,
             MemberDecidedByName = false,
             MatchedVariantHasNoHashes = false,
@@ -170,7 +155,7 @@ public sealed partial class ModSorter(ILogger logger) : IModSorter
             Candidates = candidates,
             ExtractedHashes = extracted,
             PrunedMatches = prunedMatches,
-            Explanation = prunedMatches.Count > 0
+            Explanation = !ambiguous && prunedMatches.Count > 0
                 ? explanation + (prunedMatches.Count == 1
                     ? " Its one hash is shared too widely to identify anything."
                     : $" {prunedMatches.Count} of its hashes are shared too widely to identify anything.")

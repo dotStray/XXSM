@@ -17,9 +17,10 @@ public sealed partial class CharacterDetailPageViewModel
 
         _selectedRows = rows;
 
+        var picked = rows.Count > 1 ? rows.ToHashSet() : null;
         foreach (var row in Rows)
         {
-            row.IsTicked = rows.Contains(row);
+            row.IsTicked = picked?.Contains(row) ?? rows.Contains(row);
         }
 
         RaiseSelectionChanged();
@@ -160,11 +161,12 @@ public sealed partial class CharacterDetailPageViewModel
     /// <param name="toggleSource">The previous row if its identity was unambiguous before the scan.</param>
     private void RestoreSelection(string? path, IReadOnlyList<string> keys, ModRowViewModel? toggleSource)
     {
+        var selectedKeys = keys.Count == 0 ? null : keys.ToHashSet(PathComparer.Instance);
         var restored = path is { } one
             ? Rows.Where(row => SameFolder(row.Path, one)).ToList()
-            : keys.Count == 0
+            : selectedKeys is null
                 ? []
-                : Rows.Where(row => keys.Any(key => PathComparer.AreEqual(row.SelectionKey, key))).ToList();
+                : Rows.Where(row => selectedKeys.Contains(row.SelectionKey)).ToList();
 
         if (restored.Count == 0 && toggleSource is { } source && _editing is { } editing
             && SameFolder(source.Path, editing.Path) && _game.Inventory is { } inventory)
@@ -210,7 +212,7 @@ public sealed partial class CharacterDetailPageViewModel
 
         return SortMode switch
         {
-            ModSortMode.Status => By(byName, mod => mod.IsEnabled),
+            ModSortMode.Status => By(mods, mod => mod.IsEnabled),
             ModSortMode.Author => KnownFirst(
                 mod => mod.Config?.Author is { Length: > 0 },
                 mod => mod.Config?.Author ?? string.Empty,
@@ -242,8 +244,8 @@ public sealed partial class CharacterDetailPageViewModel
             Func<InstalledMod, TKey> key,
             IComparer<TKey>? comparer)
         {
-            var known = byName.Where(isKnown).ToList();
-            var unknown = byName.Where(mod => !isKnown(mod));
+            var known = mods.Where(isKnown);
+            var unknown = mods.Where(mod => !isKnown(mod)).OrderBy(mod => mod.DisplayName, StringComparer.CurrentCultureIgnoreCase);
 
             return By(known, key, comparer).Concat(unknown);
         }

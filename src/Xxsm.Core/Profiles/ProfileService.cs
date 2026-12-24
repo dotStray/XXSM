@@ -143,14 +143,7 @@ public sealed partial class ProfileService(
 
         var (entries, byFolder) = await CaptureAsync(root, cancellationToken).ConfigureAwait(false);
 
-        var updated = profile with
-        {
-            SchemaVersion = ModProfile.CurrentSchemaVersion,
-            UpdatedAt = time.GetUtcNow(),
-            Enabled = entries,
-        };
-
-        await WriteAsync(root, updated, cancellationToken).ConfigureAwait(false);
+        var updated = await SaveEntriesAsync(root, profile, entries, cancellationToken).ConfigureAwait(false);
 
         _logger.Information(
             "Saved over profile {Name} ({Id}): {Before} switched-on mods before, {After} now",

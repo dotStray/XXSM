@@ -11,8 +11,7 @@ internal static class ModRevertCommands
         var folder = CliOptions.Argument<string?>("folder",
             "One mod folder. Without it, every mod in the Mods folder.", arity: ArgumentArity.ZeroOrOne);
 
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
 
         return new Command(
             "changed",
@@ -38,8 +37,7 @@ internal static class ModRevertCommands
 
         var all = CliOptions.Option<bool>("--all", "Every mod in the Mods folder with an INI XXSM changed.");
 
-        var mods = ModsFolderOptions.Mods();
-        var game = ModsFolderOptions.Game();
+        var (mods, game) = ModsFolderOptions.Pair();
 
         var keys = CliOptions.Option<bool>("--keys", "Put back only the key bindings.");
 
