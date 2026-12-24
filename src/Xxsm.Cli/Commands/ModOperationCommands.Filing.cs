@@ -5,6 +5,22 @@ namespace Xxsm.Cli.Commands;
 internal static partial class ModOperationCommands
 {
 
+    private static string CharacterDestination(string modsDirectory, string target)
+    {
+        if (ModsFolderLayout.DescribeUnusableFolderName(target) is { } problem)
+        {
+            throw new ModOperationException(problem);
+        }
+
+        var destination = PathComparer.Resolve(Path.Combine(modsDirectory, target));
+        if (new DirectoryInfo(destination).LinkTarget is not null)
+        {
+            throw new ModOperationException($"The character folder '{destination}' is a symbolic link.", destination);
+        }
+
+        return destination;
+    }
+
     private static Command CreateMove()
     {
         var folder = CliOptions.Argument<string>("folder", "The mod folder to move.");
@@ -27,12 +43,14 @@ internal static partial class ModOperationCommands
                 .ConfigureAwait(false);
 
             var target = parse.GetValue(variant)!;
+            var destination = CharacterDestination(modsDirectory, target);
+
             var variantId = await ResolveVariantIdAsync(provider, parse.GetValue(game), target, cancellationToken)
                 .ConfigureAwait(false);
 
             var filed = await provider
                 .GetRequiredService<IModFiling>()
-                .MoveAsync(parse.GetValue(folder)!, Path.Combine(modsDirectory, target), variantId, cancellationToken)
+                .MoveAsync(parse.GetValue(folder)!, destination, variantId, cancellationToken)
                 .ConfigureAwait(false);
 
             Report(
@@ -172,7 +190,7 @@ internal static partial class ModOperationCommands
                 .GetRequiredService<IModFileOperations>()
                 .InstallAsync(
                     parse.GetValue(source)!,
-                    Path.Combine(modsDirectory, target),
+                    CharacterDestination(modsDirectory, target),
                     parse.GetValue(name),
                     cancellationToken: cancellationToken)
                 .ConfigureAwait(false);

@@ -8,6 +8,7 @@ public sealed partial class ChangedInisViewModel(
     ViewModelWorkRunner work,
     ITextCatalogue text) : ObservableObject
 {
+    private int _opening;
 
     /// <summary>Whether the panel is on screen.</summary>
     [ObservableProperty]
@@ -58,14 +59,20 @@ public sealed partial class ChangedInisViewModel(
             return;
         }
 
+        var opening = ++_opening;
         IsOpen = true;
         Clear();
 
         IReadOnlyList<ChangedMod> found = [];
-        await work.RunAsync(
+        var loaded = await work.RunAsync(
             text[nameof(Strings.ChangedInis_Heading)],
             async ct => found = await originals.FindAsync(mods, ct).ConfigureAwait(true),
             CancellationToken.None).ConfigureAwait(true);
+
+        if (!loaded || !IsOpen || opening != _opening)
+        {
+            return;
+        }
 
         foreach (var changed in found)
         {

@@ -96,8 +96,7 @@ internal static partial class CharacterCommand
 
             if (variant is null)
             {
-                CliOutput.WriteError($"There is no character called '{parse.GetValue(name)}'.");
-                return 1;
+                return CliOutput.Fail(parse, $"There is no character called '{parse.GetValue(name)}'.");
             }
 
             if (parse.GetValue(GlobalOptions.Json))

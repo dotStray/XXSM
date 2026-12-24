@@ -189,7 +189,7 @@ public sealed partial class ModFileOperations(ITrashService trash, IVolumeResolv
     }
 
     /// <summary>The sibling a candidate name would clash with, ignoring the mod itself and <c>DISABLED_</c>.</summary>
-    private string? FindSiblingCollision(string parent, string ownName, string candidate)
+    private string? FindSiblingCollision(string parent, string? ownName, string candidate)
     {
         if (string.Equals(ownName, candidate, StringComparison.Ordinal))
         {
@@ -197,6 +197,7 @@ public sealed partial class ModFileOperations(ITrashService trash, IVolumeResolv
         }
 
         var wanted = ModsFolderLayout.StripDisabledPrefix(candidate);
+        var switched = ModsFolderLayout.IsDisabled(candidate) ? wanted : ModsFolderLayout.AddDisabledPrefix(candidate);
 
         try
         {
@@ -209,8 +210,10 @@ public sealed partial class ModFileOperations(ITrashService trash, IVolumeResolv
                     continue;
                 }
 
-                // Ignoring case: ganyu beside Ganyu is one folder to Wine.
-                if (PathComparer.AreNamesEqual(ModsFolderLayout.StripDisabledPrefix(name), wanted))
+                // Wine ignores case, but capitals in the legacy prefix can affect whether a name is disabled.
+                var bareName = ModsFolderLayout.StripDisabledPrefix(name);
+                if (PathComparer.AreNamesEqual(name, candidate) || PathComparer.AreNamesEqual(name, switched)
+                    || PathComparer.AreNamesEqual(bareName, wanted) || PathComparer.AreNamesEqual(bareName, candidate))
                 {
                     return name;
                 }
@@ -220,6 +223,7 @@ public sealed partial class ModFileOperations(ITrashService trash, IVolumeResolv
         {
             _logger.Warning(
                 ex, "Could not list {Parent} to check whether {Name} is free", parent, candidate);
+            return ownName is null ? FindCollision(parent, candidate) : null;
         }
 
         return null;
@@ -257,7 +261,7 @@ public sealed partial class ModFileOperations(ITrashService trash, IVolumeResolv
 
         // Checked before the destination is made, so a refused install leaves no empty folder behind.
         var requested = string.IsNullOrWhiteSpace(name) ? Path.GetFileName(source) : name;
-        var wanted = keepExistingName ? requested : RequireUsableName(requested, source);
+        var wanted = keepExistingName ? requested : RequireUsableName(requested.Trim(), source);
 
         var parent = EnsureParentDirectory(destinationParent);
 
@@ -269,7 +273,7 @@ public sealed partial class ModFileOperations(ITrashService trash, IVolumeResolv
                 source);
         }
 
-        var (target, disambiguatedFrom) = ResolveFreeName(parent, wanted);
+        var (target, disambiguatedFrom) = ResolveFreeName(parent, wanted, keepExistingName);
 
         await CopyDirectoryAsync(source, target, cancellationToken).ConfigureAwait(false);
         VerifyOrRemoveCopy(source, target);
@@ -289,12 +293,22 @@ public sealed partial class ModFileOperations(ITrashService trash, IVolumeResolv
 
     /// <summary>A free name in the parent, adding <c> (2)</c>, <c> (3)</c> … when the wanted one is taken.</summary>
     /// <returns>The full target path, and the name given up, or null when the wanted name was free.</returns>
-    private static (string Target, string? DisambiguatedFrom) ResolveFreeName(string parent, string wanted)
+    private (string Target, string? DisambiguatedFrom) ResolveFreeName(string parent, string wanted, bool keepExistingName)
     {
-        var proposal = ModNames.Propose(wanted, candidate => FindCollision(parent, candidate));
-        var target = PathComparer.Normalize(Path.Combine(parent, proposal.Name));
+        // A new mod needs both spellings free to switch. An update or restore puts back the name it already had.
+        var proposal = ModNames.Propose(wanted, candidate =>
+            keepExistingName && string.Equals(candidate, wanted, StringComparison.Ordinal)
+                ? FindCollision(parent, candidate)
+                : FindSiblingCollision(parent, null, KeepEnabledState(wanted, candidate)));
+        var target = PathComparer.Normalize(Path.Combine(parent, KeepEnabledState(wanted, proposal.Name)));
 
         return (target, proposal.IsFree ? null : proposal.Wanted);
+
+        // A number can turn the literal name DISABLED_ into a disabled folder.
+        static string KeepEnabledState(string original, string candidate) =>
+            !ModsFolderLayout.IsDisabled(original) && ModsFolderLayout.IsDisabled(candidate)
+                ? $"Mod {candidate}"
+                : candidate;
     }
 
     /// <summary>The name in the parent a candidate clashes with, exactly or by case; null when free.</summary>

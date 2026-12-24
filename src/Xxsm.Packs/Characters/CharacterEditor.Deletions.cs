@@ -53,57 +53,55 @@ public sealed partial class CharacterEditor
         var moved = new List<string>();
         var moves = new List<RehomedMod>();
 
-        if (folder is { Mods.Count: > 0 })
+        CharacterDeletion? deletion;
+        bool removed;
+
+        try
         {
-            var destination = PathComparer.Join(modsDirectory, destinationName);
-
-            foreach (var mod in folder.Mods)
+            if (folder is { Mods.Count: > 0 })
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                var destination = PathComparer.Join(modsDirectory, destinationName);
 
-                var result = await modFiles.MoveAsync(mod.Path, destination, cancellationToken: cancellationToken)
-                    .ConfigureAwait(false);
-
-                moved.Add(mod.Name);
-                moves.Add(new RehomedMod(mod.Path, result.ToPath));
-
-                if (result.DisambiguatedFromName is { Length: > 0 } original)
+                foreach (var mod in folder.Mods)
                 {
-                    diagnostics.Add(new Diagnostic(
-                        DiagnosticSeverity.Info,
-                        CharacterDiagnosticCodes.ModRehomed,
-                        $"'{PathDisplay.Show(original)}' was already taken under {destinationName}, so the mod moved " +
-                        $"there as '{result.ToName}'."));
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    var result = await modFiles.MoveAsync(mod.Path, destination, cancellationToken: cancellationToken)
+                        .ConfigureAwait(false);
+
+                    moved.Add(mod.Name);
+                    moves.Add(new RehomedMod(mod.Path, result.ToPath));
+
+                    if (result.DisambiguatedFromName is { Length: > 0 } original)
+                    {
+                        diagnostics.Add(new Diagnostic(
+                            DiagnosticSeverity.Info,
+                            CharacterDiagnosticCodes.ModRehomed,
+                            $"'{PathDisplay.Show(original)}' was already taken under {destinationName}, so the mod moved " +
+                            $"there as '{result.ToName}'."));
+                    }
                 }
             }
+
+            (deletion, removed) = await RemoveEntryAsync(data, variant, moves, cancellationToken).ConfigureAwait(false);
         }
-
-        var (deletion, removed) = await overlays.UpdateAsync(
-            data.GameId,
-            overlay =>
+        catch (Exception ex) when (moves.Count > 0)
+        {
+            // The overlay did not commit. Undo only the moves, even when cancellation interrupted them.
+            var entry = Variants(data.Overlay)[variant.InternalName];
+            var rollback = DeletionOf(data, variant, entry, data.Overlay, moves) with { CharacterRestored = true };
+            var result = await RestoreDeletedAsync(data, rollback, null, CancellationToken.None).ConfigureAwait(false);
+            if (!result.IsComplete)
             {
-                var variants = Variants(overlay);
-                var taken = variants.TryGetValue(internalName, out var entry)
-                    ? DeletionOf(data, variant, entry, overlay, moves)
-                    : null;
-                var gone = variants.Remove(internalName);
+                var record = await WriteDeletionAsync(result.Remaining, null, CancellationToken.None).ConfigureAwait(false);
+                var failures = string.Join(Environment.NewLine, result.Skipped.Select(skip => $"{PathDisplay.Show(skip.Path)}: {skip.Reason}"));
+                var recovery = record is null ? "Could not save the undo record." : $"Undo record: {PathDisplay.Show(record)}";
+                throw new ModOperationException(
+                    $"{ex.Message} Some mods could not be moved back: {failures}{Environment.NewLine}{recovery}", internalName, ex);
+            }
 
-                var updated = ClearHashes(overlay with { GameId = data.GameId, Variants = variants }, internalName);
-
-                if (updated.DeclinedAdoptions is { Count: > 0 } declined
-                    && declined.Keys.Any(key => PathComparer.AreNamesEqual(key, internalName)))
-                {
-                    updated = updated with
-                    {
-                        DeclinedAdoptions = declined
-                            .Where(pair => !PathComparer.AreNamesEqual(pair.Key, internalName))
-                            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
-                    };
-                }
-
-                return OverlayUpdate.Write(updated, (taken, gone));
-            },
-            cancellationToken).ConfigureAwait(false);
+            throw;
+        }
 
         _logger.Information(
             "Deleted custom character {InternalName} from {GameId}; {Count} mods re-homed to {Destination}",
@@ -139,6 +137,38 @@ public sealed partial class CharacterEditor
             Deletion = deletion,
             RestoreRecordPath = recordPath,
         };
+    }
+
+    private Task<(CharacterDeletion?, bool)> RemoveEntryAsync(
+        GameData data, MergedVariant variant, List<RehomedMod> moves, CancellationToken cancellationToken)
+    {
+        var internalName = variant.InternalName;
+        return overlays.UpdateAsync(
+            data.GameId,
+            overlay =>
+            {
+                var variants = Variants(overlay);
+                var taken = variants.TryGetValue(internalName, out var entry)
+                    ? DeletionOf(data, variant, entry, overlay, moves)
+                    : null;
+                var gone = variants.Remove(internalName);
+
+                var updated = ClearHashes(overlay with { GameId = data.GameId, Variants = variants }, internalName);
+
+                if (updated.DeclinedAdoptions is { Count: > 0 } declined
+                    && declined.Keys.Any(key => PathComparer.AreNamesEqual(key, internalName)))
+                {
+                    updated = updated with
+                    {
+                        DeclinedAdoptions = declined
+                            .Where(pair => !PathComparer.AreNamesEqual(pair.Key, internalName))
+                            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
+                    };
+                }
+
+                return OverlayUpdate.Write(updated, (taken, gone));
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -283,7 +313,7 @@ public sealed partial class CharacterEditor
             {
                 var variants = Variants(overlay);
 
-                if (data.Find(deletion.InternalName) is { } taken || variants.ContainsKey(deletion.InternalName))
+                if (variants.ContainsKey(deletion.InternalName))
                 {
                     var holder = data.Find(deletion.InternalName)?.DisplayName ?? deletion.InternalName;
 

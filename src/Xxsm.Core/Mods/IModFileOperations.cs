@@ -19,12 +19,14 @@ public interface IModFileOperations
     /// <param name="modFolder">The mod folder to move.</param>
     /// <param name="destinationParent">The character folder to move it into; created unless it would clash by
     /// case.</param>
-    /// <param name="name">The folder name at the destination; the current name when null.</param>
+    /// <param name="name">The former folder name when putting a mod back; null for an ordinary move, which keeps the
+    /// current name if neither its enabled nor its disabled spelling is taken at the destination.</param>
     /// <param name="cancellationToken">Cancels before anything is moved.</param>
     /// <returns>What happened; a taken name gains a number, reported in <see
     /// cref="ModOperationResult.DisambiguatedFromName"/>.</returns>
     /// <exception cref="ModOperationException">The mod folder is missing, the destination could not be created, or the
-    /// move failed. A copy across disks is verified before anything is removed.</exception>
+    /// move failed. A copy across disks is verified before anything is removed and kept if the original is incomplete.
+    /// A symbolic link is only moved by rename.</exception>
     Task<ModOperationResult> MoveAsync(
         string modFolder,
         string destinationParent,
@@ -70,13 +72,13 @@ public interface IModFileOperations
         CancellationToken cancellationToken = default);
 
     /// <summary>Moves a mod to the trash.</summary>
-    /// <param name="modFolder">The mod folder to delete.</param>
+    /// <param name="modFolder">A loose mod, filed mod or spare working copy inside the Mods folder.</param>
     /// <param name="modsDirectory">The Mods folder; a fallback <c>.xxsm-trash</c> goes in the folder beside it, never
     /// inside.</param>
     /// <param name="cancellationToken">Cancels before anything is moved.</param>
     /// <returns>What happened, with the trash record in <see cref="ModOperationResult.Trash"/>.</returns>
-    /// <exception cref="ModOperationException">The mod folder does not exist, or every trash location
-    /// failed.</exception>
+    /// <exception cref="ModOperationException">Either folder is missing, the target is not a mod or spare inside Mods,
+    /// the character folder is a link, or every trash location failed.</exception>
     Task<ModOperationResult> DeleteAsync(
         string modFolder, string modsDirectory, CancellationToken cancellationToken = default);
 

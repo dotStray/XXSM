@@ -16,6 +16,7 @@ public sealed partial class ProfileService(
     private const string BackupSuffix = ".bak";
     private const int MaximumNameLength = 100;
     private readonly ILogger _logger = logger.ForContext<ProfileService>();
+    private readonly KeyedAsyncLock _edits = new(PathComparer.Instance);
 
     /// <inheritdoc />
     public string GetProfilesDirectory(string modsDirectory)
@@ -135,7 +136,8 @@ public sealed partial class ProfileService(
         string modsDirectory, string profileId, CancellationToken cancellationToken = default)
     {
         var root = Root(modsDirectory);
-        var profile = await FindAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        using var edit = await BeginEditAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        var profile = edit.Profile;
 
         RefuseReadOnly(profile, "saved over");
 
@@ -166,8 +168,9 @@ public sealed partial class ProfileService(
     {
         var root = Root(modsDirectory);
         var trimmed = ValidName(name);
+        using var edit = await BeginEditAsync(root, profileId, cancellationToken).ConfigureAwait(false);
         var existing = await ListAsync(root, cancellationToken).ConfigureAwait(false);
-        var profile = Find(existing, profileId);
+        var profile = edit.Profile;
 
         RefuseReadOnly(profile, "renamed");
         RefuseTakenName(existing, trimmed, exceptId: profile.Id);
@@ -186,7 +189,8 @@ public sealed partial class ProfileService(
         string modsDirectory, string profileId, bool isReadOnly, CancellationToken cancellationToken = default)
     {
         var root = Root(modsDirectory);
-        var profile = await FindAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        using var edit = await BeginEditAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        var profile = edit.Profile;
 
         if (profile.ReadOnly == isReadOnly)
         {
@@ -211,7 +215,8 @@ public sealed partial class ProfileService(
         string modsDirectory, string profileId, CancellationToken cancellationToken = default)
     {
         var root = Root(modsDirectory);
-        var profile = await FindAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        using var edit = await BeginEditAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        var profile = edit.Profile;
 
         RefuseReadOnly(profile, "deleted");
 
@@ -233,9 +238,32 @@ public sealed partial class ProfileService(
     {
         ArgumentNullException.ThrowIfNull(trashed);
 
+        using var turn = await _edits.AcquireAsync(trashed.OriginalPath, cancellationToken).ConfigureAwait(false);
         var restored = await trash.RestoreAsync(trashed, cancellationToken).ConfigureAwait(false);
 
         _logger.Information("Restored profile {Path} from {Trashed}", restored, trashed.TrashedPath);
+    }
+
+    private sealed record Edit(ModProfile Profile, IDisposable Turn) : IDisposable
+    {
+        public void Dispose() => Turn.Dispose();
+    }
+
+    private async Task<Edit> BeginEditAsync(string root, string profileId, CancellationToken cancellationToken)
+    {
+        // A name and an id can select the same file. Only the read after taking the turn is current.
+        var selected = await FindAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        var path = PathOf(root, selected.Id);
+        var turn = await _edits.AcquireAsync(path, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return new Edit(await ReadFileAsync(path, cancellationToken).ConfigureAwait(false), turn);
+        }
+        catch
+        {
+            turn.Dispose();
+            throw;
+        }
     }
 
     private async Task<ModProfile> FindAsync(string root, string profileId, CancellationToken cancellationToken) =>

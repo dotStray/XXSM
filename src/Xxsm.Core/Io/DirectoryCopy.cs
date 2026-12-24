@@ -14,7 +14,7 @@ internal static class DirectoryCopy
     {
         Directory.CreateDirectory(target);
 
-        foreach (var directory in FileTree.Directories(source))
+        foreach (var directory in Directory.EnumerateDirectories(source, "*", CopyOptions))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -22,7 +22,7 @@ internal static class DirectoryCopy
             Directory.CreateDirectory(Path.Combine(target, relative));
         }
 
-        foreach (var file in FileTree.Files(source))
+        foreach (var file in Directory.EnumerateFiles(source, "*", CopyOptions))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -38,6 +38,17 @@ internal static class DirectoryCopy
                 destination, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true);
 
             await reading.CopyToAsync(writing, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // A best-effort walk on both sides would make an incomplete copy look complete.
+    private static EnumerationOptions CopyOptions
+    {
+        get
+        {
+            var options = FileTree.WithoutLinks;
+            options.IgnoreInaccessible = false;
+            return options;
         }
     }
 
@@ -88,7 +99,7 @@ internal static class DirectoryCopy
 
             try
             {
-                foreach (var file in FileTree.Files(root))
+                foreach (var file in Directory.EnumerateFiles(root, "*", CopyOptions))
                 {
                     measured[Path.GetRelativePath(root, file)] = new FileInfo(file).Length;
                 }

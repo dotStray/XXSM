@@ -86,7 +86,9 @@ internal static class SortRunCommands
                 .ConfigureAwait(false);
 
             var runner = provider.GetRequiredService<ISortRunner>();
-            var plan = await runner.PlanAsync(modsDirectory, data, null, cancellationToken).ConfigureAwait(false);
+            var settings = await provider.GetRequiredService<IAppSettingsStore>().ReadAsync(cancellationToken).ConfigureAwait(false);
+            var plan = await runner.PlanAsync(modsDirectory, data, settings.Sort.ToSortSettings(), cancellationToken)
+                .ConfigureAwait(false);
 
             if (parse.GetValue(character) is { Length: > 0 } only)
             {

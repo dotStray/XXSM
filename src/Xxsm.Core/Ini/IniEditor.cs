@@ -76,6 +76,13 @@ public static class IniEditor
                     nameof(edits));
             }
 
+            if (edit.RemoveAssignment)
+            {
+                var start = edit.Entry.KeySpan.End;
+                ordered.Add((new ByteSpan(start, edit.Entry.ValueSpan.End - start), []));
+                continue;
+            }
+
             ordered.Add((edit.Entry.ValueSpan, Encode(encoder, edit.Value, document, edit.Entry)));
         }
 
@@ -147,4 +154,8 @@ public static class IniEditor
 /// <summary>One value replacement for <see cref="IniEditor.Apply"/>.</summary>
 /// <param name="Entry">The entry line whose value changes, or a directive line that gains one.</param>
 /// <param name="Value">The new value text.</param>
-public readonly record struct IniEdit(IniLine Entry, string Value);
+public readonly record struct IniEdit(IniLine Entry, string Value)
+{
+    /// <summary>Restore a bare directive by removing the added assignment instead of replacing its value.</summary>
+    internal bool RemoveAssignment { get; init; }
+}

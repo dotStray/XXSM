@@ -90,8 +90,7 @@ internal static partial class StudioCommand
 
             if (directory is null)
             {
-                CliOutput.WriteError($"There is no pack installed for '{gameId}'. Install one first, or start a new game with: xxsm studio new");
-                return 1;
+                return CliOutput.Fail(parse, $"There is no pack installed for '{gameId}'. Install one first, or start a new game with: xxsm studio new");
             }
 
             var pack = await provider.GetRequiredService<IGamePackLoader>().LoadAsync(directory, cancellationToken).ConfigureAwait(false);

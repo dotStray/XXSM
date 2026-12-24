@@ -177,8 +177,7 @@ internal static class StudioImportCommands
                 {
                     if (ParseColumn(text, mapping.Count, draft) is not { } column)
                     {
-                        CliOutput.WriteError($"'{text}' is not NUMBER=FIELD for one of the {StudioCommand.Count(mapping.Count)} columns.");
-                        return 1;
+                        return CliOutput.Fail(parse, $"'{text}' is not NUMBER=FIELD for one of the {StudioCommand.Count(mapping.Count)} columns.");
                     }
 
                     mapping[column.Index] = column with { Header = mapping[column.Index].Header };

@@ -22,6 +22,16 @@ public static class ModNames
     /// <summary>How many suffixed names to try before giving up.</summary>
     public const int MaxAttempts = 10_000;
 
+    /// <summary>Whether a name has only gained one of the suffixes used to avoid a clash.</summary>
+    internal static bool IsNumberedCopyOf(string name, string original) =>
+        name.Length > original.Length + 3
+        && name.StartsWith(original, StringComparison.Ordinal)
+        && name.AsSpan(original.Length).StartsWith(" (", StringComparison.Ordinal)
+        && name.EndsWith(')')
+        && int.TryParse(name.AsSpan((original.Length + 2)..^1), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var number)
+        && number is >= 2 and < MaxAttempts;
+
     /// <summary>Finds a name none of <paramref name="taken"/> is using, ignoring case.</summary>
     /// <param name="wanted">The name the user asked for.</param>
     /// <param name="taken">The names already in use.</param>

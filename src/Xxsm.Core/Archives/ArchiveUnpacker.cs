@@ -1,5 +1,6 @@
 using SharpCompress.Archives;
 using SharpCompress.Common;
+using SharpCompress.Crypto;
 using SharpCompress.Readers;
 
 namespace Xxsm.Core.Archives;
@@ -121,8 +122,10 @@ public static class ArchiveUnpacker
         var reached = ArchiveLimit.None;
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(staging));
 
-        while (reader.MoveToNextEntry())
+        bool? advanced = null;
+        while (advanced ?? reader.MoveToNextEntry())
         {
+            advanced = null;
             cancellationToken.ThrowIfCancellationRequested();
 
             var entry = reader.Entry;
@@ -156,14 +159,16 @@ public static class ArchiveUnpacker
                 break;
             }
 
-            if (entry.Size > bounds.MaxEntryBytes)
+            // ARC's streaming reader exposes a checksum but not Size. The write cap still applies.
+            var declared = reader.Type == ArchiveType.Arc ? 0 : entry.Size;
+            if (declared > bounds.MaxEntryBytes)
             {
                 reached |= ArchiveLimit.EntryBytes;
                 diagnostics.Add(Limit($"'{key}' is larger than {bounds.MaxEntryBytes} bytes"));
                 continue;
             }
 
-            if (bytes + entry.Size > bounds.MaxTotalBytes)
+            if (bytes + declared > bounds.MaxTotalBytes)
             {
                 reached |= ArchiveLimit.TotalBytes;
                 diagnostics.Add(Limit($"it unpacks to more than {bounds.MaxTotalBytes} bytes"));
@@ -181,6 +186,7 @@ public static class ArchiveUnpacker
                     archivePath);
             }
 
+            destination = ReuseParents(root, destination);
             if (File.Exists(destination))
             {
                 diagnostics.Add(Skipped($"'{key}' appears twice in the archive; the first was kept."));
@@ -199,11 +205,16 @@ public static class ArchiveUnpacker
             var remaining = bounds.MaxTotalBytes - bytes;
             var cap = Math.Min(bounds.MaxEntryBytes, remaining);
             long written;
+            uint crc;
+            FileStream? output = null;
 
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                written = WriteCapped(reader, destination, cap, cancellationToken);
+                using (output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    (written, crc) = WriteCapped(reader, output, cap, cancellationToken);
+                }
             }
             catch (Exception exception) when (exception is IOException
                                                  or UnauthorizedAccessException
@@ -211,6 +222,11 @@ public static class ArchiveUnpacker
                                                  or InvalidDataException
                                                  or (SharpCompressException and not CryptographicException))
             {
+                if (output is not null)
+                {
+                    RemovePartial(destination);
+                }
+
                 // Every entry needs the password, so it refuses the whole archive, not file by file.
                 diagnostics.Add(new Diagnostic(
                     DiagnosticSeverity.Warning,
@@ -222,6 +238,7 @@ public static class ArchiveUnpacker
 
             if (written < 0)
             {
+                RemovePartial(destination);
                 if (bounds.MaxEntryBytes <= remaining)
                 {
                     reached |= ArchiveLimit.EntryBytes;
@@ -232,6 +249,22 @@ public static class ArchiveUnpacker
                 reached |= ArchiveLimit.TotalBytes;
                 diagnostics.Add(Limit($"it unpacks to more than {bounds.MaxTotalBytes} bytes"));
                 break;
+            }
+
+            // ZIP data descriptors populate the previous entry's CRC only when the reader advances.
+            if (reader.Type == ArchiveType.Zip && entry.Crc == 0)
+            {
+                advanced = reader.MoveToNextEntry();
+            }
+
+            if (ExpectedChecksum(reader.Type, entry) is { } expected && crc != expected)
+            {
+                RemovePartial(destination);
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Warning,
+                    ArchiveDiagnosticCodes.UnreadableEntry,
+                    $"'{key}' was skipped because its checksum does not match the archive. Download it again."));
+                continue;
             }
 
             entries++;
@@ -267,15 +300,68 @@ public static class ArchiveUnpacker
                || segments[^1].StartsWith("._", StringComparison.Ordinal);
     }
 
+    private static string ReuseParents(string root, string destination)
+    {
+        if (Directory.Exists(Path.GetDirectoryName(destination)))
+        {
+            return destination;
+        }
+
+        var parent = root;
+        var parts = Path.GetRelativePath(root, destination).Split(Path.DirectorySeparatorChar);
+        for (var i = 0; i < parts.Length - 1; i++)
+        {
+            if (!PathComparer.TryResolveExisting(Path.Join(parent, parts[i]), out var existing))
+            {
+                return Path.Join(parent, Path.Join(parts[i..]));
+            }
+
+            parent = existing;
+        }
+
+        return Path.Join(parent, parts[^1]);
+    }
+
+    // RAR verifies its own digest; tar has no per-file CRC. Optional checksums read as zero when absent.
+    private static uint? ExpectedChecksum(ArchiveType type, IEntry entry) => type switch
+    {
+        ArchiveType.Zip or ArchiveType.Arj => (uint)entry.Crc,
+        ArchiveType.SevenZip or ArchiveType.GZip when entry.Crc != 0 => (uint)entry.Crc,
+        ArchiveType.Ace when !entry.IsSplitAfter => ~(uint)entry.Crc,
+        ArchiveType.Arc => ~(uint)entry.Crc,
+        _ => null,
+    };
+
+    private static void RemovePartial(string destination)
+    {
+        try
+        {
+            // Staging is XXSM's own folder, made for this unpack: a partial file there is not user content.
+            File.Delete(destination);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ModOperationException($"Could not remove the incomplete file '{PathDisplay.Show(destination)}': {ex.Message}",
+                destination, ex);
+        }
+    }
+
     /// <summary>Writes the current entry, stopping past <paramref name="cap"/> bytes.</summary>
-    /// <returns>The bytes written, or -1 when the cap was passed; the partial file is removed then.</returns>
-    private static long WriteCapped(IReader reader, string destination, long cap, CancellationToken cancellationToken)
+    /// <returns>The CRC and bytes written, or -1 bytes when the cap was passed; the caller removes the partial file then.</returns>
+    private static (long Bytes, uint Crc) WriteCapped(IReader reader, Stream destination, long cap, CancellationToken cancellationToken)
     {
         var buffer = new byte[81920];
         var written = 0L;
 
+        // ARC uses a reflected 16-bit polynomial with a zero seed. Neither ARC nor ACE complements the result.
+        using var checksum = reader.Type switch
+        {
+            ArchiveType.Arc => new Crc32Stream(destination, 0xA001, 0),
+            ArchiveType.Tar or ArchiveType.Rar or ArchiveType.Lzw => null,
+            _ => new Crc32Stream(destination),
+        };
+        var output = checksum ?? destination;
         using (var input = reader.OpenEntryStream())
-        using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
             int read;
             while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
@@ -298,14 +384,7 @@ public static class ArchiveUnpacker
             }
         }
 
-        if (written <= cap)
-        {
-            return written;
-        }
-
-        // Staging is XXSM's own folder, made for this unpack: a partial file there is not user content.
-        File.Delete(destination);
-        return -1;
+        return (written <= cap ? written : -1, checksum?.Crc ?? 0);
     }
 
     private static Diagnostic Limit(string why) => new(

@@ -72,6 +72,18 @@ public sealed record OverlayVariant
     [JsonPropertyName("lockedFields")]
     public IReadOnlyList<string>? LockedFields { get; init; }
 
+    /// <summary>Values copied from a locked pack, so unlock can release only those still unchanged.</summary>
+    [JsonPropertyName("pinnedFields")]
+    public IReadOnlyDictionary<string, JsonElement>? PinnedFields { get; init; }
+
+    /// <summary>Rows the lock added to hashes.add. Even an empty list marks a planner-set replace mode.</summary>
+    [JsonPropertyName("pinnedHashes")]
+    public IReadOnlyList<PackHashEntry>? PinnedHashes { get; init; }
+
+    /// <summary>True if pinning overrode an explicit per-variant merge mode rather than inheriting it.</summary>
+    [JsonPropertyName("restoreMerge")]
+    public bool? RestoreMerge { get; init; }
+
     /// <summary>Overrides the display name.</summary>
     [JsonPropertyName("displayName")]
     public string? DisplayName { get; init; }
@@ -135,6 +147,10 @@ public sealed record OverlayVariant
 /// <summary>Hash edits carried by the overlay.</summary>
 public sealed record OverlayHashes
 {
+    /// <summary>Unrecognised hash settings, kept across edits.</summary>
+    [JsonExtensionData]
+    public IDictionary<string, JsonElement>? AdditionalData { get; set; }
+
     /// <summary>The default merge mode. <c>merge</c> unions; <c>replace</c> discards the pack's.</summary>
     [JsonPropertyName("mode")]
     public HashMergeMode? Mode { get; init; }

@@ -61,7 +61,7 @@ internal static class ScanCommand
 
                 modsReport = ModsReportBuilder.Build(
                     inventory,
-                    data.Variants.Select(v => v.InternalName).ToHashSet(StringComparer.OrdinalIgnoreCase));
+                    data.Variants.Select(v => v.ModFilesName).ToHashSet(PathComparer.Instance));
             }
 
             var report = new ScanReport(

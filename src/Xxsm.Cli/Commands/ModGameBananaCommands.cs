@@ -35,9 +35,7 @@ internal static partial class ModGameBananaCommands
 
             if (!removing && given is not { Length: > 0 })
             {
-                CliOutput.WriteError("Give the mod's address, or --remove to clear it.");
-
-                return 1;
+                return CliOutput.Fail(parse, "Give the mod's address, or --remove to clear it.");
             }
 
             var written = await provider

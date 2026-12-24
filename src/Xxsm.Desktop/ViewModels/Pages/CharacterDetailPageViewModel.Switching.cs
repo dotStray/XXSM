@@ -16,10 +16,10 @@ public sealed partial class CharacterDetailPageViewModel
     private Task DisableSelectedAsync() => SetSelectedEnabledAsync(enable: false);
 
     /// <summary>Puts every selected mod into one state, including those already in it.</summary>
-    private Task SetSelectedEnabledAsync(bool enable)
-    {
-        var rows = _selectedRows;
+    private Task SetSelectedEnabledAsync(bool enable) => SetEnabledAsync(_selectedRows, enable);
 
+    private Task SetEnabledAsync(IReadOnlyList<ModRowViewModel> rows, bool enable)
+    {
         if (rows.Count == 0)
         {
             return Task.CompletedTask;
@@ -31,12 +31,19 @@ public sealed partial class CharacterDetailPageViewModel
             {
                 foreach (var row in rows.Where(row => row.IsEnabled != enable))
                 {
-                    await _modFiles.SetEnabledAsync(row.Path, enable, ct).ConfigureAwait(true);
+                    await _runner.RunAsync(row.DisplayName, async token =>
+                    {
+                        var result = await _modFiles.SetEnabledAsync(row.Path, enable, token).ConfigureAwait(true);
+                        if (ReferenceEquals(row, SelectedRow) && _editing is { } editing)
+                        {
+                            _editing = (editing.Key, result.ToPath, editing.Id);
+                        }
+                    }, ct).ConfigureAwait(true);
                 }
 
                 await _rescan(ct).ConfigureAwait(true);
             },
-            ActivationToken);
+            CancellationToken.None);
     }
 
     /// <summary>Toggles one row from its context menu.</summary>
@@ -48,26 +55,6 @@ public sealed partial class CharacterDetailPageViewModel
     private Task ToggleOneAsync(ModRowViewModel? row) =>
         ToggleAsync(row is null ? [] : [row]);
 
-    private Task ToggleAsync(IReadOnlyList<ModRowViewModel> rows)
-    {
-        if (rows.Count == 0)
-        {
-            return Task.CompletedTask;
-        }
-
-        var enable = rows.Any(row => !row.IsEnabled);
-
-        return _runner.RunAsync(
-            Heading,
-            async ct =>
-            {
-                foreach (var row in rows)
-                {
-                    await _modFiles.SetEnabledAsync(row.Path, enable, ct).ConfigureAwait(true);
-                }
-
-                await _rescan(ct).ConfigureAwait(true);
-            },
-            ActivationToken);
-    }
+    private Task ToggleAsync(IReadOnlyList<ModRowViewModel> rows) =>
+        SetEnabledAsync(rows, rows.Any(row => !row.IsEnabled));
 }

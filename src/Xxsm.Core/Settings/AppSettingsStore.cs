@@ -14,11 +14,33 @@ public sealed class AppSettingsStore(IAppPaths paths, ILogger logger) : IAppSett
     /// <inheritdoc />
     public string SettingsPath => paths.SettingsFile;
 
-    /// <inheritdoc />
-    public async Task<AppSettings> ReadAsync(CancellationToken cancellationToken = default)
+    // Only the user's settings opt into saving through a link, never arbitrary mod files.
+    private string SettingsTarget(bool writing = false)
     {
-        var path = SettingsPath;
+        var file = new FileInfo(SettingsPath);
+        try
+        {
+            if (file.LinkTarget is null)
+            {
+                return file.FullName;
+            }
 
+            return file.ResolveLinkTarget(returnFinalTarget: true)?.FullName
+                   ?? throw new IOException("The settings link changed while it was being resolved.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            var message = $"Could not resolve '{PathDisplay.Show(SettingsPath)}': {ex.Message}";
+            throw writing ? new ModOperationException(message, SettingsPath, ex) : new SettingsLoadException(message, SettingsPath, ex);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<AppSettings> ReadAsync(CancellationToken cancellationToken = default) =>
+        ReadFileAsync(SettingsTarget(), cancellationToken);
+
+    private static async Task<AppSettings> ReadFileAsync(string path, CancellationToken cancellationToken)
+    {
         if (!File.Exists(path))
         {
             return AppSettings.Empty;
@@ -53,7 +75,7 @@ public sealed class AppSettingsStore(IAppPaths paths, ILogger logger) : IAppSett
         {
             using (await HoldFileAsync(cancellationToken).ConfigureAwait(false))
             {
-                await WriteUnlockedAsync(settings, expected: null, cancellationToken).ConfigureAwait(false);
+                await WriteUnlockedAsync(SettingsTarget(writing: true), settings, expected: null, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -79,13 +101,14 @@ public sealed class AppSettingsStore(IAppPaths paths, ILogger logger) : IAppSett
             for (var attempt = 1; ; attempt++)
             {
                 // Stamped before the read: a save that lands between the two is caught at the write.
-                var stamp = FileStamp.Of(SettingsPath);
-                var current = await ReadAsync(cancellationToken).ConfigureAwait(false);
+                var path = SettingsTarget();
+                var stamp = FileStamp.Of(path);
+                var current = await ReadFileAsync(path, cancellationToken).ConfigureAwait(false);
                 var updated = change(current);
 
                 try
                 {
-                    await WriteUnlockedAsync(updated, stamp, cancellationToken).ConfigureAwait(false);
+                    await WriteUnlockedAsync(path, updated, stamp, cancellationToken).ConfigureAwait(false);
                     return updated;
                 }
                 catch (FileChangedException) when (attempt < Attempts)
@@ -128,15 +151,13 @@ public sealed class AppSettingsStore(IAppPaths paths, ILogger logger) : IAppSett
         }
     }
 
-    private async Task WriteUnlockedAsync(AppSettings settings, FileStamp? expected, CancellationToken cancellationToken)
+    private async Task WriteUnlockedAsync(string path, AppSettings settings, FileStamp? expected, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var path = SettingsPath;
-
         try
         {
-            Directory.CreateDirectory(paths.ConfigDirectory);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
             var json = JsonSerializer.Serialize(settings, CoreJsonContext.Default.AppSettings);
 

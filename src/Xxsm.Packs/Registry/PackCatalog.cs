@@ -57,16 +57,19 @@ public sealed record PackCatalogEntry
     public PackCatalogVersion? LatestInstallable =>
         Versions.FirstOrDefault(version => version.IsInstallable);
 
-    /// <summary>The version <c>update</c> would move to: the pin, else the newest installable; null for none.</summary>
+    /// <summary>The candidate for <c>update</c>: the pin, else the newest installable; null for none.</summary>
     public PackCatalogVersion? TargetVersion =>
         Preference.PinnedVersion is { Length: > 0 } pinned
             ? Versions.FirstOrDefault(version =>
                 string.Equals(version.PackVersion, pinned, StringComparison.OrdinalIgnoreCase))
             : LatestInstallable;
 
-    /// <summary>Whether the target version is published, installable and not yet installed.</summary>
+    /// <summary>Whether the target is published, installable, not yet installed and newer than the active
+    /// version, unless a pin explicitly selects it.</summary>
     public bool UpdateAvailable =>
         TargetVersion is { IsInstallable: true } target &&
+        (!IsInstalled || Preference.PinnedVersion is { Length: > 0 } ||
+            PackVersionOrder.Instance.Compare(target.PackVersion, ActiveVersion) > 0) &&
         !InstalledVersions.Contains(target.PackVersion, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Whether anything is installed for this game.</summary>

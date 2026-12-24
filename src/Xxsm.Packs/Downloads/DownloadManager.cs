@@ -15,10 +15,12 @@ public sealed partial class DownloadManager(
     private readonly IAppSettingsStore _settings = settings;
     private readonly ILogger _logger = logger.ForContext<DownloadManager>();
     private readonly string _downloads = paths.DownloadsDirectory;
+    private readonly string _listLock = Path.Combine(paths.StateDirectory, "locks", "downloads.lock");
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     private readonly Lock _gate = new();
     private readonly List<DownloadJob> _jobs = [];
+    private readonly Dictionary<string, IDisposable> _opened = new(StringComparer.Ordinal);
 
     private bool _loaded;
     private bool _disposed;
@@ -28,6 +30,9 @@ public sealed partial class DownloadManager(
 
     /// <inheritdoc />
     public event EventHandler<DownloadChange>? Progress;
+
+    /// <inheritdoc />
+    public int PrunedOnLoad { get; private set; }
 
     /// <inheritdoc />
     public IReadOnlyList<DownloadJob> Jobs
@@ -88,11 +93,10 @@ public sealed partial class DownloadManager(
 
         if (recovered.Count > 0)
         {
-            await store.SaveAsync(recovered, await KeepCountAsync(cancellationToken).ConfigureAwait(false), cancellationToken)
-                .ConfigureAwait(false);
+            await SaveAsync(recovered, cancellationToken).ConfigureAwait(false);
         }
 
-        await PruneAsync(cancellationToken).ConfigureAwait(false);
+        PrunedOnLoad = await PruneAsync(cancellationToken).ConfigureAwait(false);
 
         return Jobs;
     }
@@ -137,7 +141,8 @@ public sealed partial class DownloadManager(
 
         lock (_gate)
         {
-            _jobs.Add(job);
+            // For equal timestamps the store puts the newest addition first.
+            _jobs.Insert(0, job);
         }
 
         Changed?.Invoke(this, new DownloadChange(job));
@@ -244,36 +249,45 @@ public sealed partial class DownloadManager(
     }
 
     /// <inheritdoc />
-    public Task<DownloadContents?> OpenAsync(
+    public async Task<DownloadContents?> OpenAsync(
         string id, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
 
-        DownloadJob? job;
-
-        lock (_gate)
+        try
         {
-            job = _jobs.FirstOrDefault(entry => entry.Id == id);
-        }
+            using var hold = await HoldListAsync(cancellationToken).ConfigureAwait(false);
+            lock (_gate)
+            {
+                var job = _jobs.FirstOrDefault(entry => entry.Id == id);
+                if (_disposed || job?.Record is not { ArchivePath: { Length: > 0 } archive } record
+                    || !UntrustedLocation.IsRegularFile(archive))
+                {
+                    return null;
+                }
 
-        if (job is null || job.Record.ArchivePath is not { Length: > 0 } archive || !File.Exists(archive))
+                // Review can need the path until installation; a dismissed card sends no close signal.
+                if (!_opened.ContainsKey(id))
+                {
+                    _opened.Add(id, File.OpenHandle(archive, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete));
+                }
+
+                var file = job.File ?? FileOf(record);
+                var page = job.Page ?? PageOf(record, file);
+
+                var picture = job.Picture
+                    ?? (record.PicturePath is { Length: > 0 } path && File.Exists(path)
+                        ? PreviewImageSource.FromFile(path)
+                        : null);
+
+                return new DownloadContents(record, page, file, picture, archive);
+            }
+        }
+        catch (Exception ex) when (ex is ModOperationException or IOException or UnauthorizedAccessException)
         {
-            return Task.FromResult<DownloadContents?>(null);
+            _logger.Warning(ex, "Could not open the archive of download {Id}", id);
+            return null;
         }
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var record = job.Record;
-        var file = job.File ?? FileOf(record);
-        var page = job.Page ?? PageOf(record, file);
-
-        var picture = job.Picture
-            ?? (record.PicturePath is { Length: > 0 } path && File.Exists(path)
-                ? PreviewImageSource.FromFile(path)
-                : null);
-
-        return Task.FromResult<DownloadContents?>(
-            new DownloadContents(record, page, file, picture, archive));
     }
 
     /// <inheritdoc />
@@ -294,42 +308,66 @@ public sealed partial class DownloadManager(
             return null;
         }
 
-        Discard(job.Record.ArchivePath);
-        Discard(job.Record.PicturePath);
-
-        job.Picture = null;
-        job.Record = job.Record with
+        var previous = job.Record;
+        var installed = previous with
         {
             State = DownloadState.Installed,
             ArchivePath = null,
             PicturePath = null,
             InstalledPath = installedPath,
-            FinishedAt = job.Record.FinishedAt ?? _time.GetUtcNow(),
+            FinishedAt = previous.FinishedAt ?? _time.GetUtcNow(),
         };
 
         // Quietly: the mod is installed by now, and must not be reported failed nor lose its Undo.
-        await SaveQuietlyAsync(job.Record, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var hold = await HoldListAsync(cancellationToken).ConfigureAwait(false);
+            var records = await store.ReadAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await store.SaveAsync([installed], int.MaxValue, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.Warning(ex, "Could not record the installation of download {Id}", id);
+            }
+
+            MarkInstalled();
+            DiscardUnreferenced(records.Where(record => record.Id == id).Append(previous),
+                records.Where(record => record.Id != id));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.Warning(ex, "Could not clean up installed download {Id}", id);
+            MarkInstalled();
+        }
 
         Changed?.Invoke(this, new DownloadChange(job));
 
         return job;
+
+        void MarkInstalled()
+        {
+            lock (_gate)
+            {
+                job.Picture = null;
+                job.Record = installed;
+                ReleaseArchive(id);
+            }
+        }
     }
 
     /// <inheritdoc />
     public async Task<bool> ForgetAsync(string id, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        cancellationToken.ThrowIfCancellationRequested();
 
         DownloadJob? job;
 
         lock (_gate)
         {
             job = _jobs.FirstOrDefault(entry => entry.Id == id);
-
-            if (job is not null)
-            {
-                _jobs.Remove(job);
-            }
         }
 
         if (job is null)
@@ -342,10 +380,18 @@ public sealed partial class DownloadManager(
         job.Cancellation?.Cancel();
         await job.Completion.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        Discard(job.Record.ArchivePath);
-        Discard(job.Record.PicturePath);
+        using (await HoldListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var records = await store.ReadAsync(cancellationToken).ConfigureAwait(false);
+            var remaining = await store.RemoveAsync([id], cancellationToken).ConfigureAwait(false);
+            lock (_gate)
+            {
+                _jobs.Remove(job);
+                ReleaseArchive(id);
+            }
 
-        await store.RemoveAsync([id], cancellationToken).ConfigureAwait(false);
+            DiscardUnreferenced(records.Where(record => record.Id == id).Append(job.Record), remaining);
+        }
 
         Changed?.Invoke(this, new DownloadChange(job));
 
@@ -362,48 +408,56 @@ public sealed partial class DownloadManager(
 
         var expired = new List<DownloadJob>();
 
-        lock (_gate)
+        using (await HoldListAsync(cancellationToken).ConfigureAwait(false))
         {
-            var ordered = _jobs
-                .OrderByDescending(job => job.Record.StartedAt)
-                .ToList();
-
-            for (var index = 0; index < ordered.Count; index++)
+            // An install or another prune may have got here first, including in the other process.
+            var records = await store.ReadAsync(cancellationToken).ConfigureAwait(false);
+            var removed = new List<DownloadRecord>();
+            for (var index = 0; index < records.Count; index++)
             {
-                var job = ordered[index];
-
-                // Never prune a download in flight; asked of the completion, not the flag, on purpose.
-                if (!job.HasCompleted)
+                var record = records[index];
+                var age = now - (record.FinishedAt ?? record.StartedAt);
+                if (record.IsRunning || (age <= keepFor && index < keepCount))
                 {
                     continue;
                 }
 
-                var age = now - (job.Record.FinishedAt ?? job.Record.StartedAt);
+                DownloadJob? job;
+                lock (_gate)
+                {
+                    // Never prune a download in flight; asked of the completion, not the flag, on purpose.
+                    job = _jobs.FirstOrDefault(entry => entry.Id == record.Id);
+                    if (job is not { HasCompleted: true } || _opened.ContainsKey(job.Id))
+                    {
+                        continue;
+                    }
+                }
 
-                if (age > keepFor || index >= keepCount)
+                if (!IsInUse(record.ArchivePath))
                 {
                     expired.Add(job);
+                    removed.Add(record);
                 }
             }
 
-            foreach (var job in expired)
+            if (expired.Count == 0)
             {
-                _jobs.Remove(job);
+                return 0;
             }
-        }
 
-        if (expired.Count == 0)
-        {
-            return 0;
-        }
+            var remaining = await store.RemoveAsync([.. expired.Select(job => job.Id)], cancellationToken)
+                .ConfigureAwait(false);
 
-        foreach (var job in expired)
-        {
-            Discard(job.Record.ArchivePath);
-            Discard(job.Record.PicturePath);
-        }
+            lock (_gate)
+            {
+                foreach (var job in expired)
+                {
+                    _jobs.Remove(job);
+                }
+            }
 
-        await store.RemoveAsync([.. expired.Select(job => job.Id)], cancellationToken).ConfigureAwait(false);
+            DiscardUnreferenced(removed, remaining);
+        }
 
         _logger.Information(
             "Removed {Count} download(s) from the list: older than {Days} day(s), or past the newest {Keep}",
@@ -434,6 +488,12 @@ public sealed partial class DownloadManager(
         lock (_gate)
         {
             running = [.. _jobs.Where(job => !job.HasCompleted)];
+            foreach (var handle in _opened.Values)
+            {
+                handle.Dispose();
+            }
+
+            _opened.Clear();
         }
 
         foreach (var job in running)
@@ -442,11 +502,58 @@ public sealed partial class DownloadManager(
         }
     }
 
-    private async Task<int> KeepCountAsync(CancellationToken cancellationToken)
+    private void ReleaseArchive(string id)
     {
-        var settings = await _settings.ReadAsync(cancellationToken).ConfigureAwait(false);
+        if (_opened.Remove(id, out var handle))
+        {
+            handle.Dispose();
+        }
+    }
 
-        return settings.GameBanana.DownloadHistoryCount;
+    private bool IsInUse(string? archive)
+    {
+        if (string.IsNullOrWhiteSpace(archive) || !UntrustedLocation.IsSameOrUnderExactly(_downloads, archive)
+            || !UntrustedLocation.IsRegularFile(archive))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var handle = File.OpenHandle(archive, FileMode.Open, FileAccess.Read, FileShare.None);
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.Debug(ex, "Keeping a downloaded archive that may be in use: {Path}", archive);
+            return true;
+        }
+    }
+
+    private async Task<IDisposable> HoldListAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            return await FileLock.AcquireAsync(_listLock, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ModOperationException(
+                $"Could not lock the download list at '{PathDisplay.Show(store.Path)}': {ex.Message}", _listLock, ex);
+        }
+    }
+
+    private void DiscardUnreferenced(IEnumerable<DownloadRecord> removed, IEnumerable<DownloadRecord> remaining)
+    {
+        static IEnumerable<string> Files(IEnumerable<DownloadRecord> records) =>
+            records.SelectMany(record => new[] { record.ArchivePath, record.PicturePath }).OfType<string>();
+
+        var kept = remaining.Concat(Jobs.Select(job => job.Record));
+        foreach (var path in Files(removed).Except(Files(kept), PathComparer.Instance))
+        {
+            Discard(path);
+        }
     }
 
     private void Discard(string? path)

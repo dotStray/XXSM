@@ -99,11 +99,15 @@ public sealed partial class CharacterEditor
             return Unchanged(variant) with { Diagnostics = diagnostics };
         }
 
-        await overlays.UpdateAsync(
+        var packHashes = PackUpdatePlanner.GroupHashes(data.Pack).GetValueOrDefault(variant.InternalName) ?? [];
+
+        var saved = await overlays.UpdateAsync(
             data.GameId,
             overlay =>
             {
                 var existing = overlay.Hashes ?? new OverlayHashes();
+                var variants = Variants(overlay);
+                var correction = Existing(variants, variant.InternalName);
 
                 // Both lists kept: out of add undoes the user's paste; into remove hides the pack's hash.
                 var add = (existing.Add ?? [])
@@ -114,9 +118,11 @@ public sealed partial class CharacterEditor
 
                 foreach (var entry in present)
                 {
-                    var wasOurs = (existing.Add ?? []).Any(candidate => Same(candidate, entry));
+                    var wasOurs = (existing.Add ?? []).Any(candidate => Same(candidate, entry) && !IsPinned(correction, candidate));
+                    var isInPack = packHashes.Any(candidate => Same(candidate with { Hash = candidate.Hash.Trim() }, entry));
 
-                    if (!wasOurs && !remove.Any(candidate => Same(candidate, entry)))
+                    // A pinned hash can be in both: only taken out of add, it would return with the pack's set.
+                    if ((!wasOurs || isInPack) && !remove.Any(candidate => Same(candidate, entry)))
                     {
                         remove.Add(entry);
                     }
@@ -128,7 +134,22 @@ public sealed partial class CharacterEditor
                     Hashes = existing with { Add = add, Remove = remove },
                 };
 
-                return OverlayUpdate.Write(MarkEdited(updated, variant.InternalName), true);
+                if (correction.PinnedHashes is { } pins)
+                {
+                    correction = correction with { PinnedHashes = [.. pins.Where(pin => !present.Any(target => Same(pin, target)))] };
+                    variants[variant.InternalName] = correction;
+                    updated = updated with { Variants = variants };
+                }
+
+                if (!HasCorrections(updated, variant.InternalName, correction, Specified(correction)))
+                {
+                    variants.Remove(variant.InternalName);
+                    updated = ReleaseHashes(updated with { Variants = variants }, variant.InternalName, correction);
+                    return OverlayUpdate.Write(updated, (Origin: VariantOrigin.Pack, Overlay: updated));
+                }
+
+                updated = MarkEdited(updated, variant.InternalName);
+                return OverlayUpdate.Write(updated, (Origin: correction.Origin ?? VariantOrigin.Modified, Overlay: updated));
             },
             cancellationToken).ConfigureAwait(false);
 
@@ -142,10 +163,10 @@ public sealed partial class CharacterEditor
         {
             InternalName = variant.InternalName,
             DisplayName = variant.DisplayName,
-            Origin = variant.Origin == VariantOrigin.Pack ? VariantOrigin.Modified : variant.Origin,
+            Origin = saved.Origin,
             Changed = true,
             Diagnostics = diagnostics,
-            HashCount = variant.Hashes.Count - present.Count,
+            HashCount = GameDataService.HashCount(data.Pack, variant.InternalName, saved.Overlay),
         };
     }
 
@@ -270,6 +291,38 @@ public sealed partial class CharacterEditor
         };
     }
 
+    /// <summary>Releases planner additions and replace mode on unlock or when no corrections remain.
+    /// A legacy mode without markers is dropped only when the variant has no corrections left.</summary>
+    private static PackOverlay ReleaseHashes(PackOverlay overlay, string internalName, OverlayVariant entry)
+    {
+        if (overlay.Hashes is not { } hashes || entry.PinnedHashes is null)
+        {
+            return overlay.Hashes?.ModeFor(internalName) == HashMergeMode.Replace
+                ? ClearHashes(overlay, internalName)
+                : overlay;
+        }
+
+        var modes = new Dictionary<string, HashMergeMode>(hashes.VariantModes ?? new Dictionary<string, HashMergeMode>(),
+            StringComparer.OrdinalIgnoreCase);
+        if (modes.TryGetValue(internalName, out var mode) && mode == HashMergeMode.Replace)
+        {
+            modes.Remove(internalName);
+            if (entry.RestoreMerge == true)
+            {
+                modes[internalName] = HashMergeMode.Merge;
+            }
+        }
+
+        var add = hashes.Add?.Where(row => !PathComparer.AreNamesEqual(row.Variant, internalName) || !IsPinned(entry, row)).ToList();
+        return overlay with { Hashes = hashes with { Add = add, VariantModes = modes.Count == 0 ? null : modes } };
+    }
+
+    private static bool IsPinned(OverlayVariant entry, PackHashEntry row) =>
+        entry.PinnedHashes?.Any(pin => pin == row || (pin?.AdditionalData is not null && row.AdditionalData is not null
+            && Same(pin, row)
+            && JsonElement.DeepEquals(JsonSerializer.SerializeToElement(pin, PackJsonContext.Default.PackHashEntry),
+                JsonSerializer.SerializeToElement(row, PackJsonContext.Default.PackHashEntry)))) == true;
+
     private static List<PackHashEntry>? Without(IReadOnlyList<PackHashEntry>? entries, string internalName)
     {
         if (entries is not { Count: > 0 })
@@ -287,4 +340,9 @@ public sealed partial class CharacterEditor
     private static bool HasOwnHashes(PackOverlay overlay, string internalName) =>
         (overlay.Hashes?.Add ?? []).Any(entry => PathComparer.AreNamesEqual(entry.Variant, internalName))
         || (overlay.Hashes?.Remove ?? []).Any(entry => PathComparer.AreNamesEqual(entry.Variant, internalName));
+
+    /// <summary>Whether the overlay changes a variant's hashes at all: its own edits, or a mode of its own.</summary>
+    private static bool HasHashOverride(PackOverlay overlay, string internalName) =>
+        HasOwnHashes(overlay, internalName)
+        || (overlay.Hashes?.VariantModes?.Keys ?? []).Any(key => PathComparer.AreNamesEqual(key, internalName));
 }

@@ -33,6 +33,11 @@ public interface IOverlayStore
     /// The previous overlay is left intact.</exception>
     Task<T> UpdateAsync<T>(
         string gameId, Func<PackOverlay, OverlayUpdate<T>> change, CancellationToken cancellationToken = default);
+
+    /// <summary>Like <see cref="UpdateAsync{T}"/>, allowing asynchronous preparation under the same lock.
+    /// Preparation must be safe to repeat if an outside edit forces a retry.</summary>
+    Task<T> UpdatePreparedAsync<T>(
+        string gameId, Func<PackOverlay, Task<OverlayUpdate<T>>> change, CancellationToken cancellationToken = default);
 }
 
 /// <summary>What a change given to <see cref="IOverlayStore.UpdateAsync{T}"/> decided.</summary>

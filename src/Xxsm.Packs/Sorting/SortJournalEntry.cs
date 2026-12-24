@@ -34,6 +34,10 @@ public sealed record SortJournalEntry
     [JsonPropertyName("to")]
     public required string To { get; init; }
 
+    /// <summary>The moved mod's local id, or null when it was not recorded.</summary>
+    [JsonPropertyName("folderId")]
+    public string? FolderId { get; init; }
+
     /// <summary>For an undo line, the run whose move this reverses. Null on a move line.</summary>
     [JsonPropertyName("undoes")]
     public string? Undoes { get; init; }

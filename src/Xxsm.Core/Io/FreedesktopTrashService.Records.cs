@@ -118,6 +118,25 @@ public sealed partial class FreedesktopTrashService
             return null;
         }
 
+        // Leave room in a 255-byte component for the record and the largest collision suffix.
+        var budget = 255 - InfoExtension.Length - 1 - (MaxNameAttempts - 1).ToString(CultureInfo.InvariantCulture).Length;
+        if (Encoding.UTF8.GetByteCount(baseName) > budget)
+        {
+            var length = 0;
+            foreach (var rune in baseName.EnumerateRunes())
+            {
+                budget -= rune.Utf8SequenceLength;
+                if (budget < 0)
+                {
+                    break;
+                }
+
+                length += rune.Utf16SequenceLength;
+            }
+
+            baseName = baseName[..length];
+        }
+
         var stem = Path.GetFileNameWithoutExtension(baseName);
         var extension = Path.GetExtension(baseName);
 

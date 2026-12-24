@@ -23,6 +23,14 @@ internal static class TextCommand
             var store = provider.GetRequiredService<ITextOverrideStore>();
             var reference = await store.ReadReferenceAsync(cancellationToken).ConfigureAwait(false);
             var overrides = store.Read();
+            if (parse.GetValue(GlobalOptions.Json))
+            {
+                var shippedValues = reference?.Where(pair => overrides.Values.ContainsKey(pair.Key))
+                    .ToDictionary(StringComparer.Ordinal);
+                return CliJson.Write(new TextShowReport(
+                    overrides.Path, overrides.Exists, store.ReferencePath, reference?.Count,
+                    overrides.Values, shippedValues, overrides.Problem));
+            }
 
             CliOutput.WriteRows(
             [
@@ -84,6 +92,11 @@ internal static class TextCommand
                 .CreateOverridesAsync(reference, parse.GetValue(force), cancellationToken)
                 .ConfigureAwait(false);
 
+            if (parse.GetValue(GlobalOptions.Json))
+            {
+                return CliJson.Write(new TextInitReport(store.OverridesPath, written));
+            }
+
             Console.Out.WriteLine(written
                 ? $"Wrote {PathDisplay.Show(store.OverridesPath)}. Delete the // in front of a line, change the " +
                   "words after the colon, and restart XXSM."
@@ -102,6 +115,22 @@ internal static class TextCommand
             var store = provider.GetRequiredService<ITextOverrideStore>();
             var overrides = store.Read();
 
+            var reference = overrides.Exists && string.IsNullOrEmpty(overrides.Problem)
+                ? await store.ReadReferenceAsync(cancellationToken).ConfigureAwait(false)
+                : null;
+            var unknown = reference is null ? null : overrides.Values.Keys
+                .Where(key => !reference.ContainsKey(key))
+                .Order(StringComparer.Ordinal)
+                .ToList();
+
+            if (parse.GetValue(GlobalOptions.Json))
+            {
+                var failed = overrides.Problem is { Length: > 0 } || unknown is { Count: > 0 };
+                return CliJson.Write(new TextCheckReport(
+                    overrides.Path, overrides.Exists, overrides.Values.Count, reference?.Count, unknown, overrides.Problem),
+                    failed ? ProblemExitCode : 0);
+            }
+
             if (!overrides.Exists)
             {
                 Console.Out.WriteLine(
@@ -116,9 +145,7 @@ internal static class TextCommand
                 return ProblemExitCode;
             }
 
-            var reference = await store.ReadReferenceAsync(cancellationToken).ConfigureAwait(false);
-
-            if (reference is null)
+            if (reference is null || unknown is null)
             {
                 Console.Out.WriteLine(
                     $"'{PathDisplay.Show(overrides.Path)}' parses. Its names could not be checked: start the " +
@@ -126,11 +153,6 @@ internal static class TextCommand
 
                 return 0;
             }
-
-            var unknown = overrides.Values.Keys
-                .Where(key => !reference.ContainsKey(key))
-                .Order(StringComparer.Ordinal)
-                .ToList();
 
             if (unknown.Count > 0)
             {

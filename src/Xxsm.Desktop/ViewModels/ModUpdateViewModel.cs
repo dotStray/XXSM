@@ -19,6 +19,7 @@ public sealed partial class ModUpdateViewModel : ObservableState, IDisposable
     private ModUpdatePlan? _plan;
     private DownloadJob? _job;
     private string? _modFolder;
+    private string? _gameId;
     private CancellationTokenSource? _preparing;
     private Task _settled = Task.CompletedTask;
 
@@ -225,6 +226,7 @@ public sealed partial class ModUpdateViewModel : ObservableState, IDisposable
         Close();
 
         _modFolder = modFolder;
+        _gameId = _game.GameId;
         ModName = _game.Inventory?.AllMods.FirstOrDefault(mod => PathComparer.AreEqual(mod.Path, modFolder))?.DisplayName;
         IsOpen = true;
 
@@ -381,6 +383,7 @@ public sealed partial class ModUpdateViewModel : ObservableState, IDisposable
         ClearPlan();
         _source = null;
         _modFolder = null;
+        _gameId = null;
         AttachedDownloadId = null;
 
         IsOpen = false;

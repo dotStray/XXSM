@@ -29,6 +29,7 @@ public sealed partial class SortRunner
         GameData gameData)
     {
         if (gameData.Find(folder.Name) is not null ||
+            UnsortedMods.CharacterFor(folder.Name, gameData) is not null ||
             PathComparer.AreNamesEqual(folder.Name, ModsFolderLayout.UnsortedFolderName))
         {
             return null;

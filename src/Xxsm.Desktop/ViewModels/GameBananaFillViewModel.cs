@@ -60,6 +60,7 @@ public sealed partial class GameBananaFillViewModel(
     private readonly IAppSettingsStore _settings = settings;
 
     private ModEnrichmentPlan? _plan;
+    private CancellationTokenSource? _lookup;
 
     /// <summary>Whether the panel is on screen.</summary>
     [ObservableProperty]
@@ -108,7 +109,9 @@ public sealed partial class GameBananaFillViewModel(
             return;
         }
 
-        Reset();
+        Close();
+        using var lookup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _lookup = lookup;
         IsReading = true;
         IsOpen = settings.GameBanana.PasteIntoExisting == GameBananaPasteAction.Ask;
         Note = text[nameof(Strings.GameBanana_Prompt_Reading)];
@@ -120,13 +123,20 @@ public sealed partial class GameBananaFillViewModel(
             async ct =>
             {
                 var page = await client.GetModAsync(modId, cancellationToken: ct).ConfigureAwait(true);
+                ct.ThrowIfCancellationRequested();
                 plan = await enrichment.PlanAsync(modFolder, page, ct).ConfigureAwait(true);
             },
-            cancellationToken).ConfigureAwait(true);
+            lookup.Token).ConfigureAwait(true);
 
+        if (!ReferenceEquals(_lookup, lookup))
+        {
+            return;
+        }
+
+        _lookup = null;
         IsReading = false;
 
-        if (!ran || plan is null)
+        if (!ran || lookup.IsCancellationRequested || plan is null)
         {
             Close();
 
@@ -177,6 +187,10 @@ public sealed partial class GameBananaFillViewModel(
     [RelayCommand]
     public void Close()
     {
+        var lookup = _lookup;
+        _lookup = null;
+        lookup?.Cancel();
+        IsReading = false;
         IsOpen = false;
         Reset();
     }
@@ -202,8 +216,10 @@ public sealed partial class GameBananaFillViewModel(
             async ct => result = await enrichment.ApplyAsync(plan, take, ct).ConfigureAwait(true),
             cancellationToken).ConfigureAwait(true);
 
-        IsOpen = false;
-        Reset();
+        if (ReferenceEquals(_plan, plan))
+        {
+            Close();
+        }
 
         if (!ran || result is null)
         {

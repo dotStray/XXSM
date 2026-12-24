@@ -2,7 +2,7 @@ namespace Xxsm.Packs.Merge;
 
 /// <summary>Works out what installing a newer pack would change, and keeps locked values as they were.</summary>
 /// <remarks>A locked change pins the old values in the overlay and comes back as a skipped update.</remarks>
-public sealed class PackUpdatePlanner(ILogger logger)
+public sealed partial class PackUpdatePlanner(ILogger logger, Portraits.ICharacterPortraitStore? portraits = null)
 {
     /// <summary>The pseudo-field name covering a variant's whole hash set.</summary>
     public const string HashesField = "hashes";
@@ -10,10 +10,14 @@ public sealed class PackUpdatePlanner(ILogger logger)
     private readonly ILogger _logger = logger.ForContext<PackUpdatePlanner>();
 
     /// <summary>Plans an update from <paramref name="currentPack"/> to <paramref name="newPack"/>.</summary>
-    /// <param name="currentPack">The pack currently installed, or null on a first install.</param>
+    /// <param name="currentPack">The pack currently in use, or null if none is installed.</param>
     /// <param name="newPack">The pack about to be installed.</param>
     /// <param name="overlay">The user's current overlay.</param>
-    public PackUpdatePlan Plan(GamePack? currentPack, GamePack newPack, PackOverlay overlay)
+    public PackUpdatePlan Plan(GamePack? currentPack, GamePack newPack, PackOverlay overlay) =>
+        Plan(currentPack, newPack, overlay, new Dictionary<string, string?>());
+
+    private PackUpdatePlan Plan(GamePack? currentPack, GamePack newPack, PackOverlay overlay,
+        Dictionary<string, string?> pictures)
     {
         ArgumentNullException.ThrowIfNull(newPack);
         ArgumentNullException.ThrowIfNull(overlay);
@@ -31,17 +35,26 @@ public sealed class PackUpdatePlanner(ILogger logger)
         var skipped = new List<SkippedUpdate>();
         var adoptions = new List<string>();
 
-        foreach (var incoming in newPack.Variants)
+        var incomingVariants = newPack.Variants.ToDictionary(v => v.InternalName, StringComparer.OrdinalIgnoreCase);
+        foreach (var name in incomingVariants.Keys.Union(oldVariants.Keys, StringComparer.OrdinalIgnoreCase))
         {
-            if (!edits.TryGetValue(incoming.InternalName, out var edit))
+            if (!edits.TryGetValue(name, out var edit))
             {
                 continue;
             }
 
-            if (edit.Origin == VariantOrigin.Custom && !oldVariants.ContainsKey(incoming.InternalName))
+            var previous = oldVariants.GetValueOrDefault(name);
+            var incoming = incomingVariants.GetValueOrDefault(name);
+            if (previous is null)
             {
+                // Only a custom character has old values here: its own. A correction has none to pin.
+                if (edit.Origin != VariantOrigin.Custom)
+                {
+                    continue;
+                }
+
                 // The pack caught up with a custom character: offer adoption, not a duplicate.
-                adoptions.Add(incoming.InternalName);
+                adoptions.Add(name);
             }
 
             var protectedFields = GetProtectedFields(edit);
@@ -50,8 +63,8 @@ public sealed class PackUpdatePlanner(ILogger logger)
                 continue;
             }
 
-            var previous = oldVariants.GetValueOrDefault(incoming.InternalName);
             var changes = new List<FieldChange>();
+            var original = edit;
 
             foreach (var (field, read) in VariantFields)
             {
@@ -63,7 +76,9 @@ public sealed class PackUpdatePlanner(ILogger logger)
                 var before = read(previous);
                 var after = read(incoming);
 
-                if (SameValue(before, after))
+                // A dropped variant needs even its absent values pinned if it returns in a later pack.
+                var changed = !SameValue(before, after) || (field == OverlayFields.Image && pictures.ContainsKey(name));
+                if (incoming is not null && !changed)
                 {
                     continue;
                 }
@@ -71,20 +86,29 @@ public sealed class PackUpdatePlanner(ILogger logger)
                 // Pin the old value unless the user already set this field themselves.
                 if (!edit.IsSpecified(field, OverlayFields.ValueOf(edit, field)))
                 {
-                    edit = WithField(edit, field, before);
+                    var value = field switch
+                    {
+                        OverlayFields.Image when pictures.TryGetValue(name, out var picture) => picture,
+                        OverlayFields.IsDefaultVariant => GameDataService.PackDefault(original, previous),
+                        _ => before,
+                    };
+                    edit = WithField(edit, field, value);
                 }
 
-                changes.Add(new FieldChange(field, Text(before), Text(after), Text(OverlayFields.ValueOf(edit, field))));
+                if (changed)
+                {
+                    changes.Add(new FieldChange(field, Text(before), Text(after), Text(OverlayFields.ValueOf(edit, field))));
+                }
             }
 
             if (protectedFields.Contains(HashesField) || protectedFields.Contains(AllFields))
             {
-                var before = oldHashes.GetValueOrDefault(incoming.InternalName) ?? [];
-                var after = newHashes.GetValueOrDefault(incoming.InternalName) ?? [];
+                var before = oldHashes.GetValueOrDefault(name) ?? [];
+                var after = newHashes.GetValueOrDefault(name) ?? [];
 
-                if (!SameHashes(before, after))
+                if (incoming is null || !SameHashes(before, after))
                 {
-                    edit = PinHashes(edit, incoming.InternalName, before, ref overlay);
+                    edit = PinHashes(edit, name, before, ref overlay);
                     changes.Add(new FieldChange(
                         HashesField,
                         Describe(before.Count),
@@ -93,15 +117,15 @@ public sealed class PackUpdatePlanner(ILogger logger)
                 }
             }
 
+            edits[name] = edit;
             if (changes.Count == 0)
             {
                 continue;
             }
 
-            edits[incoming.InternalName] = edit;
             skipped.Add(new SkippedUpdate(
-                incoming.InternalName,
-                incoming.DisplayName,
+                name,
+                incoming?.DisplayName ?? previous!.DisplayName,
                 changes));
         }
 
@@ -189,12 +213,26 @@ public sealed class PackUpdatePlanner(ILogger logger)
             _ => edit,
         };
 
+        var pins = new Dictionary<string, JsonElement>(edit.PinnedFields ?? new Dictionary<string, JsonElement>())
+        {
+            [field] = FieldSnapshot(updated, field),
+        };
+
         return updated with
         {
+            PinnedFields = pins,
             SpecifiedFields = specified,
             Origin = updated.Origin ?? VariantOrigin.Modified,
             Locked = updated.Locked ?? true,
         };
+    }
+
+    /// <summary>Use the overlay's JSON representation, including an explicitly cleared field.</summary>
+    internal static JsonElement FieldSnapshot(OverlayVariant entry, string field)
+    {
+        var json = JsonSerializer.SerializeToElement(entry with { PinnedFields = null, PinnedHashes = null },
+            PackJsonContext.Default.OverlayVariant);
+        return json.TryGetProperty(field, out var value) ? value.Clone() : JsonElement.Parse("null");
     }
 
     /// <summary>Whether two values of one field mean the same thing to the merge.</summary>
@@ -292,11 +330,18 @@ public sealed class PackUpdatePlanner(ILogger logger)
             .Select(HashKey)
             .ToHashSet();
 
-        add.AddRange(previous.Where(e => present.Add(HashKey(e))));
+        // A removed hash is not part of the snapshot, even if the user later adds it back.
+        var copied = GameDataService.MergeHashes(internalName, previous, overlay)
+            .Where(e => present.Add(HashKey(e))).ToList();
+        add.AddRange(copied);
 
         overlay = overlay with { Hashes = hashes with { VariantModes = modes, Add = add } };
 
-        return locked;
+        return locked with
+        {
+            PinnedHashes = copied,
+            RestoreMerge = hashes.VariantModes?.Keys.Contains(internalName, StringComparer.OrdinalIgnoreCase) == true ? true : null,
+        };
     }
 
     /// <summary>The identity the merge deduplicates on, with the hash normalised as it does.</summary>

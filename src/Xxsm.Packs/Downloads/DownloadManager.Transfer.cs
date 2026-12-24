@@ -72,8 +72,6 @@ public sealed partial class DownloadManager
         }
         catch (GameBananaDownloadBlockedException blocked)
         {
-            job.Picture = await TryPictureAsync(job, token).ConfigureAwait(false);
-
             job.Record = job.Record with
             {
                 State = DownloadState.Blocked,
@@ -81,6 +79,8 @@ public sealed partial class DownloadManager
                 PageUrl = blocked.PageUrl.AbsoluteUri,
                 FinishedAt = _time.GetUtcNow(),
             };
+
+            job.Picture = await TryPictureAsync(job, token).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is XxsmException or IOException or UnauthorizedAccessException
                                       or HttpRequestException)
@@ -114,7 +114,7 @@ public sealed partial class DownloadManager
 
             if (!job.IsForgotten)
             {
-                await SaveQuietlyAsync(job.Record, CancellationToken.None).ConfigureAwait(false);
+                await SaveQuietlyAsync(job.Record, CancellationToken.None, prune: true).ConfigureAwait(false);
             }
 
             // In this order: marked stopped, announced, then completed.
@@ -133,7 +133,7 @@ public sealed partial class DownloadManager
                 : null;
         }
         catch (Exception ex) when (ex is XxsmException or IOException or UnauthorizedAccessException
-                                      or HttpRequestException)
+                                      or HttpRequestException or OperationCanceledException)
         {
             _logger.Debug(ex, "Could not fetch the preview picture for GameBanana mod {ModId}", job.Record.ModId);
 
@@ -172,16 +172,22 @@ public sealed partial class DownloadManager
         }
     }
 
-    private async Task SaveAsync(DownloadRecord record, CancellationToken cancellationToken) =>
-        await store
-            .SaveAsync([record], await KeepCountAsync(cancellationToken).ConfigureAwait(false), cancellationToken)
-            .ConfigureAwait(false);
+    private async Task SaveAsync(IReadOnlyList<DownloadRecord> records, CancellationToken cancellationToken)
+    {
+        // Only the manager prunes: trimming here would lose the paths needed to remove the files.
+        using var hold = await HoldListAsync(cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(records, int.MaxValue, cancellationToken).ConfigureAwait(false);
+    }
 
-    private async Task SaveQuietlyAsync(DownloadRecord record, CancellationToken cancellationToken)
+    private async Task SaveQuietlyAsync(DownloadRecord record, CancellationToken cancellationToken, bool prune = false)
     {
         try
         {
-            await SaveAsync(record, cancellationToken).ConfigureAwait(false);
+            await SaveAsync([record], cancellationToken).ConfigureAwait(false);
+            if (prune)
+            {
+                await PruneAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is XxsmException or IOException or UnauthorizedAccessException)
         {

@@ -95,7 +95,7 @@ internal static partial class ModOperationCommands
 
         if (movedByHand && report.Changed)
         {
-            var restore = report.PreviousFiling is { Length: > 0 } previous ? $" --filed-under {previous}" : string.Empty;
+            var restore = report.PreviousFiling is { Length: > 0 } previous ? $" --filed-under \"{previous}\"" : string.Empty;
             rows.Add(("Undo with", $"xxsm mod move-back \"{report.To}\" \"{report.From}\"{restore}"));
         }
 

@@ -282,6 +282,10 @@ internal static partial class PackRegistryCommands
             if (parse.GetValue(forget))
             {
                 var forgotten = await store.ClearAsync(gameId, cancellationToken).ConfigureAwait(false);
+                if (parse.GetValue(GlobalOptions.Json))
+                {
+                    return CliJson.Write(new SkippedUpdatesForgetReport(gameId, forgotten));
+                }
 
                 Console.Out.WriteLine(forgotten
                     ? $"Forgot what the last update withheld from {gameId}."

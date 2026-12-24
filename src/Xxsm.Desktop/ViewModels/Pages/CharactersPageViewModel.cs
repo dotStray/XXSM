@@ -162,8 +162,11 @@ public sealed partial class CharactersPageViewModel : PageViewModel, IRefreshabl
         ? nameof(Strings.Characters_Sort_Descending)
         : nameof(Strings.Characters_Sort_Ascending)];
 
-    /// <summary>Whether a pack is installed at all.</summary>
+    /// <summary>Whether the selected game's characters are loaded.</summary>
     public bool HasPack => _game.Data is not null;
+
+    /// <summary>Whether no pack is installed; false while one is loading or could not be read.</summary>
+    public bool IsWithoutPack => !_game.HasGame;
 
     /// <summary>Whether a pack is installed but the grid, after filtering, has nothing to show.</summary>
     public bool IsEmptyPack => HasPack && Tiles.Count == 0 && !HasActiveFilter;
@@ -262,12 +265,13 @@ public sealed partial class CharactersPageViewModel : PageViewModel, IRefreshabl
             {
                 foreach (var mod in mods)
                 {
-                    await _modFiles.SetEnabledAsync(mod.Path, enabled: false, ct).ConfigureAwait(true);
+                    await _runner.RunAsync(mod.DisplayName,
+                        token => _modFiles.SetEnabledAsync(mod.Path, enabled: false, token), ct).ConfigureAwait(true);
                 }
 
                 await _rescan(ct).ConfigureAwait(true);
             },
-            ActivationToken);
+            CancellationToken.None);
     }
 
     /// <summary>Pins or unpins a character. The hover control on the tile.</summary>
@@ -426,7 +430,8 @@ public sealed partial class CharactersPageViewModel : PageViewModel, IRefreshabl
     {
         if (e.PropertyName is nameof(GameContext.GameId) or nameof(GameContext.DisplayName))
         {
-            OnPropertiesChanged(nameof(HeadingText), nameof(GameIcon), nameof(HasGameIcon));
+            OnPropertiesChanged(
+                nameof(HeadingText), nameof(GameIcon), nameof(HasGameIcon), nameof(IsWithoutPack));
 
             ShowQueuedWhatsNew();
             return;

@@ -23,13 +23,18 @@ public sealed partial class SettingsPageViewModel
             return;
         }
 
+        var title = Text[nameof(Strings.Settings_ModsFolder_Label)];
+        var reload = false;
         await SaveSerializedAsync(
-            Text[nameof(Strings.Settings_ModsFolder_Label)],
+            title,
             async ct =>
             {
                 var probe = await _probe.ProbeAsync(chosen, ct).ConfigureAwait(true);
 
-                ModsDirectoryNote = probe.Summary;
+                if (IsCurrentGame(gameId))
+                {
+                    ModsDirectoryNote = probe.Summary;
+                }
 
                 if (!probe.IsUsable)
                 {
@@ -47,15 +52,24 @@ public sealed partial class SettingsPageViewModel
                     current => current with { ModsDirectory = probe.Path },
                     ct).ConfigureAwait(true);
 
+                if (!IsCurrentGame(gameId))
+                {
+                    return;
+                }
+
                 _isLoading = true;
                 ModsDirectory = probe.Path;
                 _isLoading = false;
 
                 _game.ModsDirectory = probe.Path;
                 Saved();
-
-                await _reloadGame(ct).ConfigureAwait(true);
+                reload = true;
             }).ConfigureAwait(true);
+
+        if (reload && IsCurrentGame(gameId))
+        {
+            await _runner.RunAsync(title, _reloadGame, CancellationToken.None).ConfigureAwait(true);
+        }
     }
 
     /// <summary>Puts every auto-sort constant back to its measured default.</summary>

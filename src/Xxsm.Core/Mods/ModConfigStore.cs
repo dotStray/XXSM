@@ -154,7 +154,7 @@ public sealed class ModConfigStore(TimeProvider time, ILogger logger) : IModConf
 
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            CreateDetailsDirectory(folder, Path.GetDirectoryName(path)!);
 
             var json = JsonSerializer.Serialize(config, CoreJsonContext.Default.ModConfig);
 
@@ -173,6 +173,52 @@ public sealed class ModConfigStore(TimeProvider time, ILogger logger) : IModConf
                 path,
                 ex);
         }
+    }
+
+    // Directory.CreateDirectory recursively recreates a mod renamed between the read and the save.
+    private void CreateDetailsDirectory(string folder, string directory)
+    {
+        if (Directory.Exists(directory))
+        {
+            return;
+        }
+
+        // Rename an empty sibling into the mod: a rename can never create its missing parent.
+        var mod = new DirectoryInfo(folder);
+        if (!mod.Exists)
+        {
+            throw new DirectoryNotFoundException($"The mod folder '{PathDisplay.Show(folder)}' no longer exists.");
+        }
+
+        var real = mod.ResolveLinkTarget(returnFinalTarget: true) as DirectoryInfo ?? mod;
+        var staging = Path.Combine((real.Parent ?? real).FullName, $".xxsm-details-{Guid.NewGuid():n}");
+        try
+        {
+            Directory.CreateDirectory(staging);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The mod may be writable even though its parent isn't. A temporary folder on the same disk works too.
+            staging = Directory.CreateTempSubdirectory("xxsm-details-").FullName;
+        }
+
+        try
+        {
+            Directory.Move(staging, directory);
+        }
+        catch (IOException) when (Directory.Exists(directory))
+        {
+            // Another writer supplied the folder first.
+            Directory.Delete(staging);
+            return;
+        }
+        catch
+        {
+            Directory.Delete(staging);
+            throw;
+        }
+
+        _logger.Information("Created mod details folder {From} -> {To}", staging, directory);
     }
 
     private ModConfig NewConfig() => new()

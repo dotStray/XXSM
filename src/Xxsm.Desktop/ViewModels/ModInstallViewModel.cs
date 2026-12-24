@@ -24,6 +24,7 @@ public sealed partial class ModInstallViewModel(
     Func<string, bool> goToMod,
     SwitchRunNotices switchNotices,
     Func<string, GameOptionViewModel?> installedGameNamed,
+    Func<string, GameOptionViewModel?> installedGameWithId,
     Func<string, Task> switchGame) : ObservableState, IDisposable
 {
     private readonly IModCopies _copies = copies;
@@ -118,10 +119,17 @@ public sealed partial class ModInstallViewModel(
     private DownloadJob? _job;
     private string? _downloadId;
     private CancellationTokenSource? _reading;
+    private InstallPlan? _installing;
     private readonly Lock _settleGate = new();
     private DownloadJob? _settled;
     private Task _settling = Task.CompletedTask;
     private bool _disposed;
+
+    // Counts the card's openings and closings, so late work knows the card is no longer its own.
+    private int _opening;
+
+    // Counts how often the rows were emptied, so a reading still filling them knows it was replaced.
+    private int _filling;
 
     /// <summary>Whether the panel is on screen.</summary>
     [ObservableProperty]
@@ -332,16 +340,19 @@ public sealed partial class ModInstallViewModel(
 
         var choices = Rows.Where(row => row.IsSelected).Select(row => row.ToChoice()).ToList();
 
+        // Taken now: the card may be closed, or showing another source, before the copying ends.
+        var opening = _opening;
+        var download = _downloadId;
+
         return work.RunAsync(
             Heading,
             async ct =>
             {
                 var switching = Switching == InstallSwitching.OnlyThis && !CanSwitchOnlyThis ? InstallSwitching.Off : Switching;
                 var title = Rows.FirstOrDefault(row => row.IsSelected)?.FolderText ?? Heading;
-                var result = await installer.ApplyAsync(plan, choices, data, switching, ct).ConfigureAwait(true);
+                var result = await ApplyAsync(plan, choices, data, switching, ct).ConfigureAwait(true);
 
-                // Before Close, which forgets which download this came from.
-                if (_downloadId is { Length: > 0 } download)
+                if (download is { Length: > 0 })
                 {
                     await downloads
                         .MarkInstalledAsync(
@@ -351,7 +362,11 @@ public sealed partial class ModInstallViewModel(
                         .ConfigureAwait(true);
                 }
 
-                Close();
+                if (opening == _opening)
+                {
+                    Close();
+                }
+
                 await rescan(ct).ConfigureAwait(true);
 
                 notifications.Add(
@@ -386,14 +401,38 @@ public sealed partial class ModInstallViewModel(
             CancellationToken.None);
     }
 
-    /// <summary>Closes the panel, discarding what was unpacked; a running download is not stopped.</summary>
+    /// <summary>Copies the mods in, keeping what was unpacked until that is over even if the card closes first.</summary>
+    private async Task<InstallResult> ApplyAsync(
+        InstallPlan plan,
+        IReadOnlyList<InstallChoice> choices,
+        GameData data,
+        InstallSwitching switching,
+        CancellationToken cancellationToken)
+    {
+        _installing = plan;
+
+        try
+        {
+            return await installer.ApplyAsync(plan, choices, data, switching, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            _installing = null;
+
+            // The card let go of the plan while it was in use, so nothing else will dispose it.
+            if (!ReferenceEquals(_plan, plan))
+            {
+                plan.Dispose();
+            }
+        }
+    }
+
+    /// <summary>Closes the panel, stopping its read and discarding what was unpacked; a running download or install is
+    /// not stopped.</summary>
     [RelayCommand]
     public void Close()
     {
-        _reading?.Cancel();
-
         IsOpen = false;
-        Detach();
         Reset();
         RaiseCounts();
     }
@@ -407,14 +446,14 @@ public sealed partial class ModInstallViewModel(
         }
 
         _disposed = true;
-        _reading?.Cancel();
-        Detach();
         Reset();
         GC.SuppressFinalize(this);
     }
 
     private void ClearRows()
     {
+        _filling++;
+
         var rows = Rows.ToList();
 
         foreach (var row in rows)
@@ -433,13 +472,28 @@ public sealed partial class ModInstallViewModel(
         StrandedFiles.Clear();
     }
 
+    /// <summary>Empties the card for whatever comes next, stopping its read and no longer watching its download.</summary>
     private void Reset()
     {
+        _opening++;
+
+        // Forgotten before it is cancelled, since cancelling can run the reader's continuation at once.
+        var reading = _reading;
+        _reading = null;
+        reading?.Cancel();
+
+        IsReading = false;
+        Detach();
         Switching = InstallSwitching.Off;
         ClearRows();
 
-        // Disposing the plan deletes the staging the rows point at, so only once they are gone.
-        _plan?.Dispose();
+        // Disposing the plan deletes the staging the rows point at, so only once they are gone, and never while an
+        // install is copying from it.
+        if (!ReferenceEquals(_plan, _installing))
+        {
+            _plan?.Dispose();
+        }
+
         _plan = null;
         _shown = null;
         _from = null;

@@ -133,22 +133,12 @@ public sealed partial class MainWindowViewModel
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modFolder);
 
-        var wasShowing = CurrentPage;
-        var wasSelected = SelectedNavigationItem;
-
-        // Characters first, then the page on screen, then the mod: the page's work runs on its activation.
-        SelectedNavigationItem = _charactersItem;
-        CurrentPage = Detail;
-
-        if (Detail.ShowMod(modFolder))
+        return Detail.ShowMod(modFolder, () =>
         {
-            return true;
-        }
-
-        SelectedNavigationItem = wasSelected;
-        CurrentPage = wasShowing;
-
-        return false;
+            // Characters first, then the page on screen, then the mod: the page's work runs on its activation.
+            SelectedNavigationItem = _charactersItem;
+            CurrentPage = Detail;
+        });
     }
 
     /// <summary>Returns from the character detail view to whichever rail page is selected.</summary>

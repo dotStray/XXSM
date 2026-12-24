@@ -40,7 +40,8 @@ public sealed partial class ProfileService
         ArgumentNullException.ThrowIfNull(modFolders);
 
         var root = Root(modsDirectory);
-        var profile = await FindAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        using var edit = await BeginEditAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        var profile = edit.Profile;
 
         RefuseReadOnly(profile, "changed");
 
@@ -103,7 +104,8 @@ public sealed partial class ProfileService
         ArgumentNullException.ThrowIfNull(entries);
 
         var root = Root(modsDirectory);
-        var profile = await FindAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        using var edit = await BeginEditAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        var profile = edit.Profile;
 
         RefuseReadOnly(profile, "changed");
 
@@ -140,7 +142,8 @@ public sealed partial class ProfileService
         ArgumentNullException.ThrowIfNull(entries);
 
         var root = Root(modsDirectory);
-        var profile = await FindAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        using var edit = await BeginEditAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        var profile = edit.Profile;
 
         RefuseReadOnly(profile, "changed");
 
@@ -178,7 +181,8 @@ public sealed partial class ProfileService
         ArgumentException.ThrowIfNullOrWhiteSpace(modFolder);
 
         var root = Root(modsDirectory);
-        var profile = await FindAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        using var edit = await BeginEditAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        var profile = edit.Profile;
 
         RefuseReadOnly(profile, "changed");
 
@@ -208,7 +212,8 @@ public sealed partial class ProfileService
         ArgumentNullException.ThrowIfNull(previous);
 
         var root = Root(modsDirectory);
-        var profile = await FindAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        using var edit = await BeginEditAsync(root, profileId, cancellationToken).ConfigureAwait(false);
+        var profile = edit.Profile;
 
         RefuseReadOnly(profile, "changed");
 

@@ -136,19 +136,7 @@ public sealed class ModUpdateChecker(
             try
             {
                 var page = await client.GetModAsync(modId, force, cancellationToken).ConfigureAwait(false);
-                var hasUpdate = IsNewer(info, mod.Config?.Version, page);
-
-                status = new ModUpdateStatus(
-                    mod.Path,
-                    mod.DisplayName,
-                    modId,
-                    mod.Config?.Version,
-                    page.Version,
-                    page.DateModified,
-                    hasUpdate);
-
-                await MarkAsync(mod.Path, hasUpdate, page.Version, page.DateModifiedTs, now, cancellationToken)
-                    .ConfigureAwait(false);
+                status = await MarkAsync(mod, page, now, cancellationToken).ConfigureAwait(false);
             }
             catch (GameBananaDisabledException)
             {
@@ -304,36 +292,41 @@ public sealed class ModUpdateChecker(
             && !string.Equals(installed, latest, StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task MarkAsync(
-        string modFolder,
-        bool hasUpdate,
-        string? latestVersion,
-        long? pageModifiedTs,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
+    private async Task<ModUpdateStatus> MarkAsync(
+        InstalledMod mod, GameBananaMod page, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        try
-        {
-            await configs.UpdateAsync(
-                modFolder,
-                config => config with
+        var id = mod.Config!.Id;
+        var folder = await ModFolderLookup.FindAsync(mod.Path, id, configs.ReadAsync, cancellationToken).ConfigureAwait(false)
+            ?? throw new ModOperationException($"The mod at '{PathDisplay.Show(mod.Path)}' is no longer there.", mod.Path);
+
+        var saved = await configs.UpdateAsync(
+            folder,
+            config =>
+            {
+                if ((!string.IsNullOrWhiteSpace(id) && !string.Equals(config.Id, id, StringComparison.Ordinal))
+                    || config.GameBanana is not { } info || info.ModId != page.ModId)
                 {
-                    GameBanana = (config.GameBanana ?? new ModGameBananaInfo()) with
+                    throw new ModOperationException($"The mod or its page changed while checking '{PathDisplay.Show(folder)}'.", folder);
+                }
+
+                var hasUpdate = IsNewer(info, config.Version, page);
+                return config with
+                {
+                    GameBanana = info with
                     {
                         LastChecked = now,
                         UpdateAvailable = hasUpdate,
-                        LatestVersion = hasUpdate ? latestVersion : null,
+                        LatestVersion = hasUpdate ? page.Version : null,
 
-                        // Linked by address alone: the first check is the baseline.
-                        DateModifiedTs = config.GameBanana?.DateModifiedTs ?? pageModifiedTs,
+                        // Linked by address alone: the first check without an update is the baseline.
+                        DateModifiedTs = info.DateModifiedTs ?? (hasUpdate ? null : page.DateModifiedTs),
                     },
-                },
-                cancellationToken).ConfigureAwait(false);
-        }
-        catch (Xxsm.Core.ModOperationException ex)
-        {
-            _logger.Warning(ex, "Checked the mod at {Path} but could not record the result", modFolder);
-        }
+                };
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        return new ModUpdateStatus(folder, mod.DisplayName, page.ModId, saved.Version, page.Version, page.DateModified,
+            saved.GameBanana!.UpdateAvailable == true);
     }
 
     private async Task<IReadOnlyList<InstalledMod>> LinkedAsync(

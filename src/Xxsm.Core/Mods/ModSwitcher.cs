@@ -13,7 +13,7 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
         ArgumentException.ThrowIfNullOrWhiteSpace(modsDirectory);
 
         return PathComparer.Normalize(
-            Path.Combine(modsDirectory, ModsFolderLayout.StateDirectoryName, FileName));
+            Path.Combine(PathComparer.Resolve(modsDirectory), ModsFolderLayout.StateDirectoryName, FileName));
     }
 
     /// <inheritdoc />
@@ -27,11 +27,12 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
         ArgumentException.ThrowIfNullOrWhiteSpace(modsDirectory);
         ArgumentNullException.ThrowIfNull(switches);
 
-        var root = PathComparer.Normalize(modsDirectory);
+        var root = PathComparer.Resolve(modsDirectory);
 
         foreach (var request in switches)
         {
-            if (!PathComparer.IsSameOrUnder(root, request.ModFolder) || PathComparer.AreEqual(root, request.ModFolder))
+            if (!PathComparer.IsSameOrUnder(modsDirectory, request.ModFolder)
+                || PathComparer.AreEqual(modsDirectory, request.ModFolder))
             {
                 throw new ModOperationException(
                     $"'{PathDisplay.Show(request.ModFolder)}' is not a mod inside '{PathDisplay.Show(root)}'. Nothing has been switched.",
@@ -110,7 +111,7 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modsDirectory);
 
-        var root = PathComparer.Normalize(modsDirectory);
+        var root = PathComparer.Resolve(modsDirectory);
         var entries = await ReadAsync(root, cancellationToken).ConfigureAwait(false);
         var runs = Summarise(entries);
 
@@ -182,7 +183,7 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modsDirectory);
 
-        var entries = await ReadAsync(PathComparer.Normalize(modsDirectory), cancellationToken).ConfigureAwait(false);
+        var entries = await ReadAsync(modsDirectory, cancellationToken).ConfigureAwait(false);
 
         return Summarise(entries);
     }
@@ -206,7 +207,27 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
                 "The record names a place outside your Mods folder, so it was left alone.");
         }
 
-        if (!PathComparer.TryResolveExisting(current, out var resolved) || !Directory.Exists(resolved))
+        if (!PathComparer.TryResolveExisting(current, out var resolved))
+        {
+            if (Directory.Exists(original))
+            {
+                return RecordUndo(original);
+            }
+
+            // A manual switch may have restored a legacy disabled name with the standard prefix.
+            var name = Path.GetFileName(original);
+            if (ModsFolderLayout.IsDisabled(name))
+            {
+                var disabled = ModsFolderLayout.DisabledPrefix + ModsFolderLayout.StripDisabledPrefix(name);
+                var standard = Path.Combine(Path.GetDirectoryName(original)!, disabled);
+                if (Directory.Exists(standard))
+                {
+                    return RecordUndo(standard);
+                }
+            }
+        }
+
+        if (resolved is null || !Directory.Exists(resolved))
         {
             return new ModSwitchUndoOutcome(
                 entry.To,
@@ -231,7 +252,18 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
                 .SetEnabledAsync(resolved, !ModsFolderLayout.IsDisabled(Path.GetFileName(original)), cancellationToken)
                 .ConfigureAwait(false);
 
-            var restoredTo = Relative(root, result.ToPath);
+            return RecordUndo(result.ToPath);
+        }
+        catch (ModOperationException ex)
+        {
+            _logger.Warning(ex, "Could not undo the switch of {Mod}", resolved);
+
+            return new ModSwitchUndoOutcome(entry.To, entry.From, false, ex.Message);
+        }
+
+        ModSwitchUndoOutcome RecordUndo(string path)
+        {
+            var restoredTo = Relative(root, path);
 
             journalled.Add(new SwitchJournalEntry
             {
@@ -244,12 +276,6 @@ public sealed class ModSwitcher(IModFileOperations files, TimeProvider time, ILo
             });
 
             return new ModSwitchUndoOutcome(entry.To, restoredTo, true, null);
-        }
-        catch (ModOperationException ex)
-        {
-            _logger.Warning(ex, "Could not undo the switch of {Mod}", resolved);
-
-            return new ModSwitchUndoOutcome(entry.To, entry.From, false, ex.Message);
         }
     }
 

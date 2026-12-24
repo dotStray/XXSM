@@ -178,7 +178,7 @@
     <Panel>
 
       <!-- Empty state: no pack, with the button to the pack browser. -->
-      <Border Classes="card notice" IsVisible="{Binding !HasPack}">
+      <Border Classes="card notice" IsVisible="{Binding IsWithoutPack}">
         <StackPanel Spacing="12">
           <TextBlock Classes="subheading" Text="{DynamicResource Text.Characters_NoPack_Heading}" />
           <TextBlock Classes="muted" Text="{DynamicResource Text.Characters_NoPack_Body}" />

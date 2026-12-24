@@ -42,7 +42,7 @@ public sealed partial class SortRunner
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // A place outside the Mods folder, from an edited journal, is left alone.
-                if (!UntrustedLocation.TryResolveInside(root, move.To, out var current)
+                if (!UntrustedLocation.TryResolveInside(root, move.To, out var recorded)
                     || !UntrustedLocation.TryResolveInside(root, move.From, out var original))
                 {
                     outcomes.Add(new SortUndoOutcome(
@@ -53,10 +53,20 @@ public sealed partial class SortRunner
                     continue;
                 }
 
-                var originalParent = Path.GetDirectoryName(original)!;
-                var originalName = Path.GetFileName(original);
+                string? current;
+                try
+                {
+                    current = await ModFolderLookup.FindAsync(recorded, move.FolderId, configs.ReadAsync, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (ModOperationException ex)
+                {
+                    outcomes.Add(new SortUndoOutcome(move.To, move.From, false, ex.Message));
+                    _logger.Warning(ex, "Could not identify the sorted mod at {Mod}", recorded);
+                    continue;
+                }
 
-                if (!Directory.Exists(current))
+                if (current is null)
                 {
                     outcomes.Add(new SortUndoOutcome(
                         move.To,
@@ -66,19 +76,29 @@ public sealed partial class SortRunner
                     continue;
                 }
 
-                // A mod sorted into a folder of its own name: undo may remove that folder, if it holds only this mod.
-                var isOwnCharacterFolder =
-                    PathComparer.AreEqual(Path.GetDirectoryName(current), original) &&
-                    Directory.Exists(original) &&
-                    Directory.EnumerateFileSystemEntries(original).Count() == 1;
+                var originalParent = Path.GetDirectoryName(original)!;
+                var currentName = Path.GetFileName(current);
+                var prefix = currentName[..ModsFolderLayout.DisabledPrefixLength(currentName)];
+                var originalName = prefix + ModsFolderLayout.StripDisabledPrefix(Path.GetFileName(original));
+                var destination = Path.Combine(originalParent, originalName);
 
-                if (Directory.Exists(original) && !isOwnCharacterFolder)
+                // A mod sorted into a folder of its own name: undo may remove that folder, if it holds only this mod.
+                var parent = Path.GetDirectoryName(current)!;
+                var isOwnCharacterFolder = PathComparer.AreSameOnDisk(parent, original) ||
+                    (UntrustedLocation.TryResolveInside(root, move.CreatedFolder, out var created) &&
+                     PathComparer.AreSameOnDisk(parent, created));
+                string? Obstacle(string path) => PathComparer.TryResolveExisting(path, out var existing) &&
+                    !(isOwnCharacterFolder && PathComparer.AreSameOnDisk(parent, existing) &&
+                      Directory.EnumerateFileSystemEntries(parent).Count() == 1) ? existing : null;
+
+                var occupied = Obstacle(destination) ?? (PathComparer.AreEqual(original, destination) ? null : Obstacle(original));
+                if (occupied is not null)
                 {
                     outcomes.Add(new SortUndoOutcome(
                         move.To,
                         move.From,
                         false,
-                        $"Something else is at '{PathDisplay.Show(move.From)}' now. XXSM will not overwrite it."));
+                        $"Something else is at '{PathDisplay.Show(Relative(root, occupied))}' now. XXSM will not overwrite it."));
                     continue;
                 }
 
@@ -88,14 +108,15 @@ public sealed partial class SortRunner
                         .MoveAsync(current, originalParent, originalName, cancellationToken)
                         .ConfigureAwait(false);
 
-                    outcomes.Add(new SortUndoOutcome(move.To, Relative(root, result.ToPath), true, null));
+                    outcomes.Add(new SortUndoOutcome(Relative(root, current), Relative(root, result.ToPath), true, null));
 
                     journalled.Add(new SortJournalEntry
                     {
                         RunId = undoRunId,
                         At = time.GetUtcNow(),
                         Kind = SortJournalEntryKind.Undo,
-                        From = move.To,
+                        FolderId = move.FolderId,
+                        From = Relative(root, current),
                         To = Relative(root, result.ToPath),
                         Undoes = run.RunId,
                     });

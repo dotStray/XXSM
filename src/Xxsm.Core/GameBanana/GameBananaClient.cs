@@ -72,7 +72,8 @@ public sealed partial class GameBananaClient : IGameBananaClient
 
         var options = await ReadOptionsAsync(modId, cancellationToken).ConfigureAwait(false);
 
-        var profileBody = await BodyAsync(
+        var profile = await PageAsync(
+            CoreJsonContext.Default.GameBananaProfilePage,
             IGameBananaCache.ProfileKey(modId),
             $"Mod/{modId.ToString(CultureInfo.InvariantCulture)}/ProfilePage",
             modId,
@@ -80,16 +81,12 @@ public sealed partial class GameBananaClient : IGameBananaClient
             refresh,
             cancellationToken).ConfigureAwait(false);
 
-        var profile = Deserialise(profileBody, CoreJsonContext.Default.GameBananaProfilePage, modId)
-            ?? throw new GameBananaException(
-                $"GameBanana returned nothing at all for mod {modId.ToString(CultureInfo.InvariantCulture)}.",
-                modId);
-
         IReadOnlyList<GameBananaFile>? files = null;
 
         if ((profile.Files?.Count ?? 0) == 0 && profile is { IsTrashed: not true, IsWithheld: not true })
         {
-            var downloadBody = await BodyAsync(
+            var download = await PageAsync(
+                CoreJsonContext.Default.GameBananaDownloadPage,
                 IGameBananaCache.DownloadKey(modId),
                 $"Mod/{modId.ToString(CultureInfo.InvariantCulture)}/DownloadPage",
                 modId,
@@ -97,7 +94,7 @@ public sealed partial class GameBananaClient : IGameBananaClient
                 refresh,
                 cancellationToken).ConfigureAwait(false);
 
-            files = Deserialise(downloadBody, CoreJsonContext.Default.GameBananaDownloadPage, modId)?.Files;
+            files = download.Files;
         }
 
         var mod = GameBananaMod.From(profile, modId, files);

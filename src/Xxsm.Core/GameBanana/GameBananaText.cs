@@ -184,16 +184,16 @@ public static class GameBananaText
             at++;
         }
 
+        if (at >= from.Length || !char.IsAsciiLetter(from[at]))
+        {
+            return string.Empty;
+        }
+
         var start = at;
 
         while (at < from.Length && (char.IsAsciiLetterOrDigit(from[at]) || from[at] == '-'))
         {
             at++;
-        }
-
-        if (at == start)
-        {
-            return string.Empty;
         }
 
         var name = from[start..at].ToString();

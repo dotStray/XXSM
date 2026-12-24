@@ -63,10 +63,9 @@ internal static class ModRandomiseCommand
 
                 if (unknown.Count > 0)
                 {
-                    CliOutput.WriteError(
+                    return CliOutput.Fail(parse,
                         $"No character folder with mods is called {string.Join(", ", unknown.Select(name => $"'{name}'"))}. " +
                         "Nothing was switched.");
-                    return 1;
                 }
             }
 

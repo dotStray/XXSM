@@ -75,6 +75,12 @@ public sealed record IniRewriteFile(string Path, string File, byte[] Before, byt
 /// <param name="Trashed">A copy of each INI as it was before a revert, in the trash; empty for a change of defaults.</param>
 public sealed record IniRewrite(string ModFolder, IReadOnlyList<IniRewriteFile> Files, IReadOnlyList<TrashResult> Trashed)
 {
+    /// <summary>The mod's identity at the time of the write, if it had one.</summary>
+    internal string? FolderId { get; init; }
+
+    /// <summary>Identifies the kept originals when the mod has no ID of its own.</summary>
+    internal Guid? OriginalsId { get; init; }
+
     /// <summary>Whether nothing was written.</summary>
     public bool IsEmpty => Files.Count == 0;
 

@@ -79,7 +79,7 @@ public sealed partial class FreedesktopTrashService(
     }
 
     /// <inheritdoc />
-    public Task<string> RestoreAsync(TrashResult trashed, CancellationToken cancellationToken = default)
+    public async Task<string> RestoreAsync(TrashResult trashed, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(trashed);
         cancellationToken.ThrowIfCancellationRequested();
@@ -124,7 +124,9 @@ public sealed partial class FreedesktopTrashService(
 
             if (isDirectory)
             {
-                Directory.Move(from, to);
+                // Exact comparison on purpose: mount points differing by case are two disks.
+                var acrossDisks = !string.Equals(volumes.GetVolumeRoot(from), volumes.GetVolumeRoot(to), StringComparison.Ordinal);
+                await MoveDirectoryAsync(from, to, acrossDisks, cancellationToken, restoring: true).ConfigureAwait(false);
             }
             else
             {
@@ -141,7 +143,7 @@ public sealed partial class FreedesktopTrashService(
 
         _logger.Information("Restored {Trashed} -> {Original} (info {InfoFile})", from, to, trashed.InfoFilePath);
 
-        return Task.FromResult(PathComparer.Normalize(to));
+        return PathComparer.Normalize(to);
     }
 
     /// <summary>The trash roots to try, in order, probed lazily.</summary>

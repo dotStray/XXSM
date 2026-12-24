@@ -107,7 +107,7 @@ public sealed partial class CharactersPageViewModel
         }
 
         OnPropertiesChanged(
-            nameof(HasPack), nameof(HasTiles), nameof(IsEmptyPack), nameof(IsNoMatches), nameof(HasActiveFilter),
+            nameof(HasPack), nameof(IsWithoutPack), nameof(HasTiles), nameof(IsEmptyPack), nameof(IsNoMatches), nameof(HasActiveFilter),
             nameof(CountText), nameof(HiddenCount), nameof(HasHidden), nameof(ShowHiddenText), nameof(UpdateModCount),
             nameof(HasUpdateMarks), nameof(UpdatesOnlyText));
     }

@@ -99,8 +99,16 @@ public sealed class OverlayStore(IAppPaths paths, ILogger logger) : IOverlayStor
     }
 
     /// <inheritdoc />
-    public async Task<T> UpdateAsync<T>(
+    public Task<T> UpdateAsync<T>(
         string gameId, Func<PackOverlay, OverlayUpdate<T>> change, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return UpdatePreparedAsync(gameId, overlay => Task.FromResult(change(overlay)), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<T> UpdatePreparedAsync<T>(
+        string gameId, Func<PackOverlay, Task<OverlayUpdate<T>>> change, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
         ArgumentNullException.ThrowIfNull(change);
@@ -115,7 +123,7 @@ public sealed class OverlayStore(IAppPaths paths, ILogger logger) : IOverlayStor
                 // Stamped before the read: a save that lands between the two is caught at the write.
                 var stamp = FileStamp.Of(path);
                 var current = await ReadAsync(gameId, cancellationToken).ConfigureAwait(false);
-                var decided = change(current);
+                var decided = await change(current).ConfigureAwait(false);
 
                 if (decided.Overlay is not { } updated)
                 {

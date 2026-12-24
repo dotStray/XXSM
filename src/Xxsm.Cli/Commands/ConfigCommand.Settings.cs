@@ -205,7 +205,7 @@ internal static partial class ConfigCommand
             {
                 var probe = await provider
                     .GetRequiredService<IModsFolderProbe>()
-                    .ProbeAsync(modsDirectory, cancellationToken)
+                    .ProbeAsync(PathComparer.Resolve(modsDirectory), cancellationToken)
                     .ConfigureAwait(false);
 
                 if (!probe.IsUsable)
@@ -215,6 +215,7 @@ internal static partial class ConfigCommand
                         "Nothing has been saved.");
                 }
 
+                modsDirectory = probe.Path;
                 CliOutput.WriteError(probe.Summary);
             }
 
@@ -250,6 +251,11 @@ internal static partial class ConfigCommand
                         PinnedCharacters = ApplyPin(current.PinnedCharacters, pinName, unpinName),
                     },
                     cancellationToken).ConfigureAwait(false);
+            }
+
+            if (parse.GetValue(GlobalOptions.Json))
+            {
+                return CliJson.Write(new ConfigSavedReport(store.SettingsPath));
             }
 
             Console.Out.WriteLine($"Saved to {PathDisplay.Show(store.SettingsPath)}");

@@ -99,31 +99,7 @@ public sealed partial class PackService
     {
         var newPack = await loader.LoadAsync(installed.Directory, cancellationToken).ConfigureAwait(false);
 
-        // One turn with every other change to this overlay: a character edit saved meanwhile must survive.
-        var plan = await overlays.UpdateAsync(
-            gameId,
-            overlay =>
-            {
-                var planned = planner.Plan(currentPack, newPack, overlay);
-                var hasSomethingToSay = planned.SkippedUpdates.Count > 0 || planned.AdoptionCandidates.Count > 0;
-
-                return hasSomethingToSay || File.Exists(overlays.GetOverlayPath(gameId))
-                    ? OverlayUpdate.Write(planned.Overlay, planned)
-                    : OverlayUpdate.Keep(planned);
-            },
-            cancellationToken).ConfigureAwait(false);
-
-        // Recorded for the review; an update that withholds nothing clears the old record.
-        await skipped
-            .SaveAsync(
-                new SkippedUpdateRecord
-                {
-                    GameId = gameId,
-                    PackVersion = installed.PackVersion,
-                    RecordedAt = DateTimeOffset.UtcNow,
-                    Updates = plan.SkippedUpdates,
-                },
-                cancellationToken)
+        var plan = await planner.ApplyAsync(gameId, currentPack, newPack, overlays, skipped, paths, cancellationToken)
             .ConfigureAwait(false);
 
         return (plan, await RecordChangesAsync(gameId, currentPack, newPack, cancellationToken).ConfigureAwait(false));

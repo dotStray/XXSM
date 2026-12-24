@@ -52,7 +52,7 @@ public sealed partial class CharacterDetailPageViewModel
             }
         }
 
-        await _rescan(cancellationToken).ConfigureAwait(true);
+        await _runner.RunAsync(Text[nameof(Strings.Mods_Heading)], _rescan, cancellationToken).ConfigureAwait(true);
 
         if (trashed.Count == 0)
         {
@@ -120,7 +120,7 @@ public sealed partial class CharacterDetailPageViewModel
 
         return action is null
             ? Task.CompletedTask
-            : _runner.RunAsync(Heading, action, ActivationToken);
+            : _runner.RunAsync(Heading, action, CancellationToken.None);
     }
 
     /// <summary>Backs out of whatever <see cref="PendingConfirmationMessage"/> describes.</summary>

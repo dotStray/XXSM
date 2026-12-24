@@ -58,10 +58,11 @@ public sealed partial class CharacterDetailPageViewModel
         }
 
         var rows = _movingRows;
+        var heading = Heading;
         var destination = target.ExistingFolderPath ?? PathComparer.Join(modsDirectory, target.ModFilesName);
 
         return _runner.RunAsync(
-            Heading,
+            heading,
             async ct =>
             {
                 var moved = new List<ModFilingResult>();
@@ -82,7 +83,7 @@ public sealed partial class CharacterDetailPageViewModel
                         {
                             _notifications.Add(
                                 NotificationSeverity.Warning,
-                                Heading,
+                                heading,
                                 Text.Format(nameof(Strings.CharacterDetail_MoveTo_NotRemembered), row.DisplayName, error));
                         }
                     }
@@ -92,14 +93,14 @@ public sealed partial class CharacterDetailPageViewModel
                     }
                 }
 
-                await _rescan(ct).ConfigureAwait(true);
+                await _runner.RunAsync(Text[nameof(Strings.Mods_Heading)], _rescan, ct).ConfigureAwait(true);
 
                 if (moved.Count > 0)
                 {
                     OfferMoveBack(moved, target.DisplayName);
                 }
             },
-            ActivationToken);
+            CancellationToken.None);
     }
 
     /// <summary>Says what <em>Move to…</em> did, with an offer to put it back.</summary>

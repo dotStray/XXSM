@@ -22,6 +22,7 @@ public sealed partial class ModsPageViewModel : PageViewModel, IRefreshablePage
     private readonly UpdateCheckRun _check;
 
     private IModsFolderWatch? _watch;
+    private bool _scanningOnOpen;
 
     /// <summary>Creates the page.</summary>
     public ModsPageViewModel(
@@ -332,13 +333,33 @@ public sealed partial class ModsPageViewModel : PageViewModel, IRefreshablePage
         OnPropertyChanged(nameof(IsCheckingUpdates));
 
         Refresh();
-        Track(Import.RefreshAvailabilityAsync(ActivationToken));
-        Track(ChangedInis.RefreshCountAsync(ActivationToken));
         StartWatching();
 
         Track(_downloads.LoadAsync(ActivationToken));
+        Track(_runner.RunAsync(Text[nameof(Strings.Mods_Heading)], LoadOverviewAsync, ActivationToken));
+    }
 
-        Track(ActivateUpdatesAsync());
+    private async Task LoadOverviewAsync(CancellationToken cancellationToken)
+    {
+        // The watch was off while the page was away. Refresh the cards once, after the scan.
+        _scanningOnOpen = true;
+        try
+        {
+            await _rescan(cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                _scanningOnOpen = false;
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await Task.WhenAll(
+            Import.RefreshAvailabilityAsync(cancellationToken),
+            ChangedInis.RefreshCountAsync(cancellationToken),
+            ActivateUpdatesAsync()).ConfigureAwait(true);
     }
 
     /// <inheritdoc />
@@ -411,6 +432,11 @@ public sealed partial class ModsPageViewModel : PageViewModel, IRefreshablePage
         if (e.PropertyName is nameof(GameContext.Inventory) or nameof(GameContext.ModsDirectory))
         {
             Refresh();
+
+            if (_scanningOnOpen && e.PropertyName == nameof(GameContext.Inventory))
+            {
+                return;
+            }
 
             // Not while a check runs: it reloads the list itself when done.
             if (!IsCheckingUpdates)

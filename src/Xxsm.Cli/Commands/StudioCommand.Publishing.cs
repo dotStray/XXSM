@@ -231,8 +231,7 @@ internal static partial class StudioCommand
 
             if (directory is null)
             {
-                CliOutput.WriteError($"There is no pack installed for '{gameId}'.");
-                return 1;
+                return CliOutput.Fail(parse, $"There is no pack installed for '{gameId}'.");
             }
 
             var redundancy = provider.GetRequiredService<IOverlayRedundancy>();

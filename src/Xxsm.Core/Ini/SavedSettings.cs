@@ -56,8 +56,21 @@ public static class SavedSettingValues
 
         var text = value.ToString(CultureInfo.InvariantCulture);
 
-        return text.Contains('E', StringComparison.OrdinalIgnoreCase)
-            ? ((decimal)value).ToString(CultureInfo.InvariantCulture)
-            : text;
+        var exponent = text.IndexOf('E', StringComparison.Ordinal);
+        if (exponent < 0)
+        {
+            return text;
+        }
+
+        // Expand the exponent without rounding the float's shortest round-trip digits a second time.
+        var sign = value < 0 ? "-" : string.Empty;
+        var digits = text[sign.Length..exponent].Replace(".", string.Empty, StringComparison.Ordinal);
+        var point = 1 + int.Parse(text.AsSpan(exponent + 1), CultureInfo.InvariantCulture);
+        if (point <= 0)
+        {
+            return sign + "0." + new string('0', -point) + digits;
+        }
+
+        return sign + (point >= digits.Length ? digits.PadRight(point, '0') : digits.Insert(point, "."));
     }
 }

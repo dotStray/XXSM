@@ -95,31 +95,59 @@ public sealed partial class FreedesktopTrashService
             deletedAt);
     }
 
-    /// <summary>Moves a folder into a trash: by rename, or across disks by a checked copy, then removal.</summary>
+    /// <summary>Moves a folder into or out of a trash: by rename, or across disks by a checked copy, then removal.</summary>
     /// <exception cref="IOException">Nothing was removed: the rename failed, or the copy did and is gone
     /// again.</exception>
-    /// <exception cref="ModOperationException">The whole folder is in the trash, but some of the original could not be
+    /// <exception cref="ModOperationException">The whole folder is at its destination, but some of the original could not be
     /// removed.</exception>
     private static async Task MoveDirectoryAsync(
-        string source, string destination, bool acrossDisks, CancellationToken cancellationToken)
+        string source, string destination, bool acrossDisks, CancellationToken cancellationToken, bool restoring = false)
     {
         try
         {
             Directory.Move(source, destination);
             return;
         }
-        catch (IOException) when (acrossDisks && Directory.Exists(source) && !Path.Exists(destination))
+        catch (IOException) when (acrossDisks && Directory.Exists(source) && !Path.Exists(destination)
+                                  && new DirectoryInfo(source).LinkTarget is null)
         {
         }
 
+        // The copy omits links. A move that removes the original must never lose them.
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new DirectoryInfo(source));
+        while (pending.TryPop(out var folder))
+        {
+            foreach (var item in folder.EnumerateFileSystemInfos())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    throw new IOException($"Cannot move the link '{PathDisplay.Show(item.FullName)}' across disks. The original is untouched.");
+                }
+
+                if (item is DirectoryInfo child)
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+
+        // Never merge a restore into a folder someone created while the copy was in progress.
+        var copy = restoring ? Path.Combine(Path.GetDirectoryName(destination)!, $".xxsm-restore-{Guid.NewGuid():n}") : destination;
         try
         {
-            await DirectoryCopy.CopyAsync(source, destination, cancellationToken).ConfigureAwait(false);
-            DirectoryCopy.Verify(source, destination);
+            await DirectoryCopy.CopyAsync(source, copy, cancellationToken).ConfigureAwait(false);
+            DirectoryCopy.Verify(source, copy);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (restoring)
+            {
+                Directory.Move(copy, destination);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ModOperationException or OperationCanceledException)
         {
-            RemoveOwnCopy(destination);
+            RemoveOwnCopy(copy);
 
             if (ex is OperationCanceledException)
             {
@@ -131,11 +159,18 @@ public sealed partial class FreedesktopTrashService
 
         try
         {
-            // Removed only once a checked copy of all of it is in the trash.
+            // Removed only once a checked copy of all of it is in the trash or back at its original path.
             Directory.Delete(source, recursive: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            if (restoring)
+            {
+                throw new ModOperationException(
+                    $"Restored the whole folder to '{PathDisplay.Show(destination)}', but some of the copy in the trash " +
+                    $"at '{PathDisplay.Show(source)}' could not be removed: {ex.Message}", source, ex);
+            }
+
             throw new ModOperationException(
                 $"'{Path.GetFileName(source)}' was copied whole to the trash at '{PathDisplay.Show(destination)}', but some of " +
                 $"it could not be removed from '{PathDisplay.Show(source)}': {ex.Message} What is left there is still where it " +

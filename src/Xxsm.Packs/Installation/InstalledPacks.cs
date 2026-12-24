@@ -8,7 +8,10 @@ public sealed class InstalledPacks(
     ITrashService trash,
     IAppPaths paths,
     TimeProvider time,
-    ILogger logger) : IInstalledPacks
+    ILogger logger,
+    IGamePackLoader? loader = null,
+    PackUpdatePlanner? planner = null,
+    ISkippedUpdatesStore? skippedUpdates = null) : IInstalledPacks
 {
     private const string RecordsDirectoryName = "removed-packs";
     private readonly IPackPreferencesStore _preferences = preferences;
@@ -25,6 +28,8 @@ public sealed class InstalledPacks(
         var installed = await InstalledAsync(gameId, cancellationToken).ConfigureAwait(false);
         var version = Find(installed, gameId, packVersion);
         var pin = ActivePackVersion.PinToUse([.. installed.Select(p => p.PackVersion)], version.PackVersion);
+        var previous = await installer.FindActivePackDirectoryAsync(gameId, cancellationToken).ConfigureAwait(false);
+        await SwitchAsync(gameId, previous, version.Directory, cancellationToken).ConfigureAwait(false);
 
         var saved = await _preferences
             .UpdateGameAsync(gameId, current => current with { PinnedVersion = pin }, cancellationToken)
@@ -49,6 +54,13 @@ public sealed class InstalledPacks(
         var installed = await InstalledAsync(gameId, cancellationToken).ConfigureAwait(false);
         var version = Find(installed, gameId, packVersion);
         var pinned = await PinnedAsync(gameId, cancellationToken).ConfigureAwait(false);
+
+        var active = ActivePackVersion.Choose([.. installed.Select(p => p.PackVersion)], pinned);
+        if (string.Equals(version.PackVersion, active, StringComparison.OrdinalIgnoreCase))
+        {
+            var fallback = installed.FirstOrDefault(p => p != version);
+            await SwitchAsync(gameId, version.Directory, fallback?.Directory, cancellationToken).ConfigureAwait(false);
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -140,6 +152,7 @@ public sealed class InstalledPacks(
     {
         ArgumentNullException.ThrowIfNull(removal);
 
+        var previous = await installer.FindActivePackDirectoryAsync(removal.GameId, cancellationToken).ConfigureAwait(false);
         var restored = new List<string>();
         var skipped = new List<PackRestoreSkip>();
 
@@ -176,6 +189,9 @@ public sealed class InstalledPacks(
                 .UpdateGameAsync(removal.GameId, current => current with { PinnedVersion = pinned }, cancellationToken)
                 .ConfigureAwait(false);
         }
+
+        var next = await installer.FindActivePackDirectoryAsync(removal.GameId, cancellationToken).ConfigureAwait(false);
+        await SwitchAsync(removal.GameId, previous, next, cancellationToken).ConfigureAwait(false);
 
         // Only a record in XXSM's own folder: the path can come from the command line.
         if (skipped.Count == 0
@@ -404,6 +420,11 @@ public sealed class InstalledPacks(
     /// <summary>When a version was installed: its folder's last change, never written after install.</summary>
     private static DateTimeOffset InstalledAt(InstalledPack pack) =>
         new(Directory.GetLastWriteTimeUtc(pack.Directory), TimeSpan.Zero);
+
+    private Task SwitchAsync(string gameId, string? previous, string? next, CancellationToken cancellationToken) =>
+        (planner ?? new PackUpdatePlanner(_logger)).SwitchAsync(gameId, previous, next,
+            loader ?? new GamePackLoader(_logger), overlays, skippedUpdates ?? new SkippedUpdatesStore(_paths, _logger),
+            _paths, cancellationToken);
 
     private async Task<List<InstalledPack>> InstalledAsync(string gameId, CancellationToken cancellationToken) =>
     [

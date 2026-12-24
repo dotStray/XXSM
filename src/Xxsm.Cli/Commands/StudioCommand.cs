@@ -189,8 +189,7 @@ internal static partial class StudioCommand
 
             if ((parse.GetValue(mods) ?? draft.Info.ModsDirectory) is not { Length: > 0 } folder)
             {
-                CliOutput.WriteError("Say which folder of mods to try it against, with --mods.");
-                return 1;
+                return CliOutput.Fail(parse, "Say which folder of mods to try it against, with --mods.");
             }
 
             var plan = await provider.GetRequiredService<IPackTrial>()

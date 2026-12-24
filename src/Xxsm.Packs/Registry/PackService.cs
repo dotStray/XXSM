@@ -121,14 +121,23 @@ public sealed partial class PackService(
 
         var target = packVersion is { Length: > 0 }
             ? entry.Versions.FirstOrDefault(version =>
-                  string.Equals(version.PackVersion, packVersion, StringComparison.OrdinalIgnoreCase))
-              ?? throw new PackRegistryException(
-                  $"No version '{packVersion}' of the {gameId} pack is published. " +
-                  $"Available: {Describe(entry)}")
+                string.Equals(version.PackVersion, packVersion, StringComparison.OrdinalIgnoreCase))
             : entry.TargetVersion;
 
         if (target is null)
         {
+            if (RegistryProblem(catalog) is { } problem)
+            {
+                throw new PackRegistryException($"{gameId}: {problem}");
+            }
+
+            if (packVersion is { Length: > 0 })
+            {
+                throw new PackRegistryException(
+                    $"No version '{packVersion}' of the {gameId} pack is published. " +
+                    $"Available: {Describe(entry)}");
+            }
+
             return new PackOperationResult
             {
                 GameId = gameId,
@@ -174,12 +183,20 @@ public sealed partial class PackService(
             : catalog.Entries.Where(entry => entry.IsInstalled).ToList();
 
         var results = new List<PackOperationResult>(considered.Count);
+        var problem = RegistryProblem(catalog);
+
+        // A partial catalogue can still update other games. Report the unchecked ones alongside them.
+        if (problem is not null && considered.All(entry => entry.TargetVersion is null) &&
+            considered.Any(entry => !IsHeld(entry)))
+        {
+            throw new PackRegistryException(problem);
+        }
 
         foreach (var entry in considered)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            results.Add(await UpdateOneAsync(entry, cancellationToken).ConfigureAwait(false));
+            results.Add(await UpdateOneAsync(entry, problem, cancellationToken).ConfigureAwait(false));
         }
 
         return results;
@@ -191,6 +208,18 @@ public sealed partial class PackService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
 
+        var installed = (await installer.ListInstalledAsync(cancellationToken).ConfigureAwait(false))
+            .Where(p => string.Equals(p.GameId, gameId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var target = ActivePackVersion.Choose([.. installed.Select(p => p.PackVersion)], packVersion);
+        var next = installed.FirstOrDefault(p => string.Equals(p.PackVersion, target, StringComparison.OrdinalIgnoreCase));
+        var previous = await installer.FindActivePackDirectoryAsync(gameId, cancellationToken).ConfigureAwait(false);
+        await planner.SwitchAsync(gameId, previous, next?.Directory, loader, overlays, skipped, paths, cancellationToken)
+            .ConfigureAwait(false);
+        return await SavePinAsync(gameId, packVersion, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<PackGamePreference> SavePinAsync(string gameId, string? packVersion, CancellationToken cancellationToken)
+    {
         var saved = await _preferences
             .UpdateGameAsync(
                 gameId,
@@ -232,19 +261,22 @@ public sealed partial class PackService(
         return saved;
     }
 
+    private static bool IsHeld(PackCatalogEntry entry) =>
+        entry.Preference.PinnedVersion is { Length: > 0 } pinned &&
+        entry.InstalledVersions.Contains(pinned, StringComparer.OrdinalIgnoreCase);
+
     private async Task<PackOperationResult> UpdateOneAsync(
-        PackCatalogEntry entry, CancellationToken cancellationToken)
+        PackCatalogEntry entry, string? registryProblem, CancellationToken cancellationToken)
     {
         // A pin is reported, not skipped silently; the automatic-updates switch has no say here.
-        if (entry.Preference.PinnedVersion is { Length: > 0 } pinned &&
-            entry.InstalledVersions.Contains(pinned, StringComparer.OrdinalIgnoreCase))
+        if (IsHeld(entry))
         {
             return new PackOperationResult
             {
                 GameId = entry.GameId,
                 Outcome = PackOperationOutcome.Pinned,
                 PackVersion = entry.ActiveVersion,
-                Message = $"{entry.GameId}: pinned to {pinned}.",
+                Message = $"{entry.GameId}: pinned to {entry.Preference.PinnedVersion}.",
             };
         }
 
@@ -258,7 +290,7 @@ public sealed partial class PackService(
                 Outcome = PackOperationOutcome.NothingAvailable,
                 PackVersion = entry.ActiveVersion,
                 Message = target is null
-                    ? $"{entry.GameId}: nothing newer is published."
+                    ? $"{entry.GameId}: {registryProblem ?? "nothing newer is published."}"
                     : $"{entry.GameId}: {target.PackVersion} needs a newer XXSM. {target.RefusalReason}",
             };
         }
@@ -354,7 +386,7 @@ public sealed partial class PackService(
 
         if (!string.Equals(wanted, pinned is { Length: > 0 } ? pinned : null, StringComparison.OrdinalIgnoreCase))
         {
-            await PinAsync(gameId, wanted, cancellationToken).ConfigureAwait(false);
+            await SavePinAsync(gameId, wanted, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -417,15 +449,23 @@ public sealed partial class PackService(
             .Select(pack => pack.DisplayName)
             .FirstOrDefault(name => name is { Length: > 0 });
 
+    private static string? RegistryProblem(PackCatalogResult catalog) =>
+        catalog.Failures.Count == 0
+            ? null
+            : "Could not check all registries: " + string.Join(Environment.NewLine, catalog.Failures.Select(failure => failure.Message));
+
     private static PackRegistryException NoSuchGame(string gameId, PackCatalogResult catalog)
     {
+        if (RegistryProblem(catalog) is { } problem)
+        {
+            return new PackRegistryException($"{gameId}: {problem}");
+        }
+
         var known = catalog.Entries.Select(entry => entry.GameId).ToList();
 
         var suffix = known.Count > 0
             ? $" The registries offer: {string.Join(", ", known)}."
-            : catalog.Failures.Count > 0
-                ? " No registry could be reached, so there is nothing to install from."
-                : " The registries offer no packs at all.";
+            : " The registries offer no packs at all.";
 
         return new PackRegistryException($"There is no pack for '{gameId}'.{suffix}");
     }

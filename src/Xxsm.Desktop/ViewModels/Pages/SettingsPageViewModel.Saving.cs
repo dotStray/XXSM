@@ -40,8 +40,16 @@ public sealed partial class SettingsPageViewModel
         SaveSetting(
             Text[nameof(Strings.Settings_SkinDisplay_Label)],
             ct => _settings.UpdateGameAsync(gameId, current => current with { SkinDisplayMode = value }, ct),
-            afterSave: () => _game.SkinDisplayMode = value);
+            afterSave: () =>
+            {
+                if (IsCurrentGame(gameId))
+                {
+                    _game.SkinDisplayMode = value;
+                }
+            });
     }
+
+    private bool IsCurrentGame(string gameId) => string.Equals(gameId, _game.GameId, StringComparison.OrdinalIgnoreCase);
 
     partial void OnAmbiguityThresholdChanged(decimal? value) => SaveThresholds();
 
@@ -108,7 +116,7 @@ public sealed partial class SettingsPageViewModel
 
         try
         {
-            await _runner.RunAsync(title, work, ActivationToken).ConfigureAwait(true);
+            await _runner.RunAsync(title, work, CancellationToken.None).ConfigureAwait(true);
         }
         finally
         {

@@ -86,8 +86,9 @@ internal static class SortCommand
                 .ExtractAsync(root, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
 
+            var settings = await provider.GetRequiredService<IAppSettingsStore>().ReadAsync(cancellationToken).ConfigureAwait(false);
             var decision = provider.GetRequiredService<IModSorter>().Sort(
-                SortIndex.Build(data),
+                SortIndex.Build(data, settings.Sort.ToSortSettings()),
                 signals,
                 new SortRequest(
                     parse.GetValue(variantOverride),
@@ -138,7 +139,8 @@ internal static class SortCommand
             var data = await LoadGameDataAsync(provider, gameId, parse.GetValue(pack), cancellationToken)
                 .ConfigureAwait(false);
 
-            var index = SortIndex.Build(data);
+            var settings = await provider.GetRequiredService<IAppSettingsStore>().ReadAsync(cancellationToken).ConfigureAwait(false);
+            var index = SortIndex.Build(data, settings.Sort.ToSortSettings());
             var report = new SortIndexReport(
                 gameId,
                 data.Variants.Count,

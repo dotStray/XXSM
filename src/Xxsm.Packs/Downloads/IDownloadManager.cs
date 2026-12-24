@@ -12,6 +12,9 @@ public interface IDownloadManager
     /// <summary>Every download this session knows about, newest first.</summary>
     IReadOnlyList<DownloadJob> Jobs { get; }
 
+    /// <summary>How many entries were removed when the list was first loaded.</summary>
+    int PrunedOnLoad { get; }
+
     /// <summary>Reads the list from disk, once, and prunes what has expired.</summary>
     Task<IReadOnlyList<DownloadJob>> LoadAsync(CancellationToken cancellationToken = default);
 
@@ -40,7 +43,8 @@ public interface IDownloadManager
     Task<DownloadJob?> RetryAsync(string id, CancellationToken cancellationToken = default);
 
     /// <summary>Everything needed to install one entry, without asking GameBanana again.</summary>
-    /// <returns>The contents, or null when the entry is gone or its archive is.</returns>
+    /// <returns>The contents, or null when the entry is gone or its archive is missing or inaccessible.</returns>
+    /// <remarks>An opened archive is kept out of pruning until installed, forgotten or the session ends.</remarks>
     Task<DownloadContents?> OpenAsync(string id, CancellationToken cancellationToken = default);
 
     /// <summary>Records that an entry was installed and removes its archive. A write failure is logged.</summary>
@@ -55,7 +59,7 @@ public interface IDownloadManager
     /// <returns>True when there was an entry to remove.</returns>
     Task<bool> ForgetAsync(string id, CancellationToken cancellationToken = default);
 
-    /// <summary>Removes expired entries and their archives; a running download is never pruned.</summary>
+    /// <summary>Removes expired entries and their archives; running downloads and open archives are never pruned.</summary>
     /// <returns>How many entries went.</returns>
     Task<int> PruneAsync(CancellationToken cancellationToken = default);
 }

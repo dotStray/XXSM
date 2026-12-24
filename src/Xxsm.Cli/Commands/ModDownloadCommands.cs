@@ -31,13 +31,13 @@ internal static class ModDownloadCommands
                 .ReadAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            var jobs = await downloads.LoadAsync(cancellationToken).ConfigureAwait(false);
+            await downloads.LoadAsync(cancellationToken).ConfigureAwait(false);
             var removed = 0;
 
             if (parse.GetValue(prune))
             {
                 // LoadAsync has already pruned; reporting what it removed is the whole answer.
-                removed = jobs.Count - downloads.Jobs.Count;
+                removed = downloads.PrunedOnLoad;
             }
 
             foreach (var id in parse.GetValue(remove) ?? [])

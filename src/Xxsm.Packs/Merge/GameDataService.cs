@@ -183,7 +183,7 @@ public sealed class GameDataService(IGamePackLoader loader, IOverlayStore overla
         var aliases = Pick(edit, "aliases", edit?.Aliases, packVariant?.Aliases);
         var attributes = Pick(edit, "attributes", edit?.Attributes, packVariant?.Attributes);
         var hidden = Pick(edit, "hidden", edit?.Hidden, packVariant?.Hidden);
-        var isDefault = Pick(edit, "isDefaultVariant", edit?.IsDefaultVariant, packVariant?.IsDefaultVariant);
+        var isDefault = Pick(edit, "isDefaultVariant", edit?.IsDefaultVariant, PackDefault(edit, packVariant));
 
         var hashes = MergeHashes(internalName, packHashes, overlay);
 
@@ -219,8 +219,19 @@ public sealed class GameDataService(IGamePackLoader loader, IOverlayStore overla
     private static T? Pick<T>(OverlayVariant? edit, string jsonName, T? overlayValue, T? packValue) =>
         edit is not null && edit.IsSpecified(jsonName, overlayValue) ? overlayValue : packValue;
 
+    /// <summary>A default belongs to the old family, not to one the user just joined.</summary>
+    internal static bool? PackDefault(OverlayVariant? edit, PackVariant? variant) =>
+        !string.IsNullOrWhiteSpace(edit?.BaseCharacterId)
+        && edit.IsSpecified(OverlayFields.BaseCharacterId, edit.BaseCharacterId)
+        && !string.Equals(edit.BaseCharacterId, variant?.BaseCharacterId, StringComparison.OrdinalIgnoreCase)
+            ? false : variant?.IsDefaultVariant;
+
+    /// <summary>The same count a reload would produce after saving an overlay edit.</summary>
+    internal static int HashCount(GamePack? pack, string internalName, PackOverlay overlay) =>
+        MergeHashes(internalName, GroupPackHashes(pack).GetValueOrDefault(internalName) ?? [], overlay).Count;
+
     /// <summary>Applies the overlay's hash additions, removals and per-variant mode.</summary>
-    private static List<PackHashEntry> MergeHashes(
+    internal static List<PackHashEntry> MergeHashes(
         string internalName,
         IReadOnlyList<PackHashEntry> packHashes,
         PackOverlay overlay)
@@ -286,6 +297,11 @@ public sealed class GameDataService(IGamePackLoader loader, IOverlayStore overla
             .Select(v => v.InternalName)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        var defaultOutfits = variants.Where(v => v.IsDefaultVariant && !string.IsNullOrWhiteSpace(v.BaseCharacterId)
+                && !string.Equals(v.BaseCharacterId, v.InternalName, StringComparison.OrdinalIgnoreCase))
+            .Select(v => v.BaseCharacterId!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         return
         [
             .. variants.Select(v =>
@@ -301,7 +317,7 @@ public sealed class GameDataService(IGamePackLoader loader, IOverlayStore overla
                 {
                     BaseCharacterId = isRealParent ? parent : null,
                     FamilyId = isRealParent ? parent! : v.InternalName,
-                    IsDefaultVariant = isRealParent ? v.IsDefaultVariant : true,
+                    IsDefaultVariant = isRealParent ? v.IsDefaultVariant : !defaultOutfits.Contains(v.InternalName),
                 };
             }),
         ];

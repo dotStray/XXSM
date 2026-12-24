@@ -9,6 +9,12 @@ public sealed partial class CharacterDetailPageViewModel
     {
         ArgumentNullException.ThrowIfNull(rows);
 
+        // Clearing the bound grid reports a temporary empty selection before the new rows arrive.
+        if (_clearingRows)
+        {
+            return;
+        }
+
         _selectedRows = rows;
 
         foreach (var row in Rows)
@@ -27,8 +33,11 @@ public sealed partial class CharacterDetailPageViewModel
         RaiseProfilesChanged();
 
         // Exact comparison on purpose: two mods can differ only by case on ext4.
-        var same = SelectedRow?.SelectionKey is { } key && string.Equals(key, _editing, StringComparison.Ordinal);
-        _editing = SelectedRow?.SelectionKey;
+        var same = SelectedRow is { } row && _editing is { } previous
+            && string.Equals(row.SelectionKey, previous.Key, StringComparison.Ordinal)
+            && SameFolder(row.Path, previous.Path)
+            && (previous.Id is not { Length: > 0 } || previous.Id == row.Mod.Config?.Id);
+        _editing = SelectedRow is { } current ? (current.SelectionKey, current.Path, current.Mod.Config?.Id) : null;
 
         if (!same || !IsEditDirty)
         {
@@ -49,15 +58,29 @@ public sealed partial class CharacterDetailPageViewModel
     private void RebuildRows()
     {
         // Remembered before the rows are thrown away, so the rescan reselects them.
-        var reselect = _reselectPath;
+        var reselect = _reselectPath ?? _editing?.Path;
+        var toggleSource = _reselectPath is null && SelectedRow is { } selected
+            && !string.IsNullOrWhiteSpace(selected.Mod.Config?.Id)
+            && !Rows.Any(row => row != selected && row.Mod.Config?.Id == selected.Mod.Config.Id
+                && StringComparer.Ordinal.Equals(row.SelectionKey, selected.SelectionKey))
+            ? selected : null;
         _reselectPath = null;
 
-        // A new path for a row an edit moved; else a key per row, which survives an enable's rename.
+        // A single row's exact path after any edit; else a key per row, which survives an enable's rename.
         var keep = reselect is null
             ? (IReadOnlyList<string>)[.. _selectedRows.Select(row => row.SelectionKey)]
             : [];
 
-        Rows.Clear();
+        _clearingRows = true;
+        try
+        {
+            Rows.Clear();
+        }
+        finally
+        {
+            _clearingRows = false;
+        }
+
         _totalModCount = 0;
 
         if (_character is { IsPlace: true } place && _game.Inventory is { } placeInventory && _game.Data is { } data)
@@ -124,19 +147,40 @@ public sealed partial class CharacterDetailPageViewModel
 
         OnPropertiesChanged(nameof(HasNoMods), nameof(HasNoMatches), nameof(HasRows));
 
-        RestoreSelection(reselect, keep);
+        RestoreSelection(reselect, keep, toggleSource);
     }
 
+    /// <summary>Same folder including case: two siblings may have names that differ only by case.</summary>
+    private static bool SameFolder(string first, string second) =>
+        StringComparer.Ordinal.Equals(PathComparer.Normalize(first), PathComparer.Normalize(second));
+
     /// <summary>Puts the selection back after a rescan, as far as the mods are still there.</summary>
-    /// <param name="path">The one row an edit has just moved, by its new path, or null.</param>
+    /// <param name="path">The single row to keep, by its path after any rename, or null.</param>
     /// <param name="keys">A selection key per picked row, used when <paramref name="path"/> is null.</param>
-    private void RestoreSelection(string? path, IReadOnlyList<string> keys)
+    /// <param name="toggleSource">The previous row if its identity was unambiguous before the scan.</param>
+    private void RestoreSelection(string? path, IReadOnlyList<string> keys, ModRowViewModel? toggleSource)
     {
         var restored = path is { } one
-            ? Rows.Where(row => PathComparer.AreEqual(row.Path, one)).ToList()
+            ? Rows.Where(row => SameFolder(row.Path, one)).ToList()
             : keys.Count == 0
                 ? []
                 : Rows.Where(row => keys.Any(key => PathComparer.AreEqual(row.SelectionKey, key))).ToList();
+
+        if (restored.Count == 0 && toggleSource is { } source && _editing is { } editing
+            && SameFolder(source.Path, editing.Path) && _game.Inventory is { } inventory)
+        {
+            // Check the unfiltered inventory so a hidden copy cannot make a match look unique.
+            var matches = inventory.AllMods
+                .Where(mod => mod.Config?.Id == editing.Id && StringComparer.Ordinal.Equals(mod.Name, source.BareFolderName)
+                    && SameFolder(Parent(mod), Parent(source.Mod)))
+                .Take(2).ToList();
+            if (matches is [var match] && match.IsEnabled != source.IsEnabled
+                && Rows.FirstOrDefault(row => SameFolder(row.Path, match.Path)) is { } toggled)
+            {
+                _editing = (editing.Key, toggled.Path, editing.Id);
+                restored.Add(toggled);
+            }
+        }
 
         _restoringSelection = true;
 
@@ -155,6 +199,8 @@ public sealed partial class CharacterDetailPageViewModel
         {
             SelectionRestoreRequested?.Invoke(this, restored);
         }
+
+        static string Parent(InstalledMod mod) => mod.Path[..^mod.FolderName.Length];
     }
 
     /// <summary>Puts the rows in the toolbar's order, by name within it; unknown values sort last either way.</summary>

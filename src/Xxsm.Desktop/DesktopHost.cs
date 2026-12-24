@@ -215,6 +215,8 @@ public static class DesktopHost
             modFolder => provider.GetRequiredService<MainWindowViewModel>().GoToMod(modFolder),
             provider.GetRequiredService<SwitchRunNotices>(),
             name => provider.GetRequiredService<MainWindowViewModel>().InstalledGameNamed(name),
+            gameId => provider.GetRequiredService<MainWindowViewModel>().Games.FirstOrDefault(option =>
+                string.Equals(option.GameId, gameId, StringComparison.OrdinalIgnoreCase)),
             gameId => provider.GetRequiredService<MainWindowViewModel>().SwitchGameAsync(gameId)));
 
         services.AddSingleton(provider => new CharacterManagerViewModel(

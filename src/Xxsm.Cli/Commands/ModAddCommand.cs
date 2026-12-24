@@ -1,6 +1,7 @@
 using Xxsm.Core.GameBanana;
 using Xxsm.Packs.Downloads;
 using Xxsm.Packs.GameBanana;
+using Xxsm.Packs.Sorting;
 
 namespace Xxsm.Cli.Commands;
 
@@ -111,12 +112,10 @@ internal static partial class ModAddCommand
 
                 if (copies.IsInstalled)
                 {
-                    CliOutput.WriteError(
+                    return CliOutput.Fail(parse,
                         "You already have this mod, installed as "
                         + string.Join(", ", copies.Installed.Select(copy => $"'{copy.ModFolder}'"))
                         + ". Add --again to download and install another copy.");
-
-                    return 1;
                 }
 
                 existing = await OpenExistingAsync(provider, copies, parse.GetValue(fileId), cancellationToken)
@@ -149,13 +148,14 @@ internal static partial class ModAddCommand
                     + (fetched.Record.Md5Verified ? "  (checksum verified)" : string.Empty));
             }
 
+            var settings = await provider.GetRequiredService<IAppSettingsStore>().ReadAsync(cancellationToken).ConfigureAwait(false);
             using var plan = await installer
                 .PlanAsync(
                     fetched?.ArchivePath ?? given,
                     data,
                     modsDirectory,
                     parse.GetValue(character),
-                    settings: null,
+                    settings.Sort.ToSortSettings(),
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -169,21 +169,16 @@ internal static partial class ModAddCommand
 
             if (wanted.Length > 0 && chosen.Count == 0)
             {
-                CliOutput.WriteError(
+                return CliOutput.Fail(parse,
                     "None of the paths given by --only is in the source. " +
                     "Run without --apply to see what it contains.");
-
-                return 1;
             }
 
             // The metadata options describe one mod, so they apply only when the source held one.
             var single = chosen.Count == 1;
 
             // Author, version, description and address go on every mod; title and screenshot only on a single one.
-            var fill = fetched is not null
-                && (await provider.GetRequiredService<IAppSettingsStore>()
-                        .ReadAsync(cancellationToken).ConfigureAwait(false))
-                    .GameBanana.FetchOnInstallOrDefault;
+            var fill = fetched is not null && settings.GameBanana.FetchOnInstallOrDefault;
 
             var choices = chosen
                 .Select(candidate => new InstallChoice(

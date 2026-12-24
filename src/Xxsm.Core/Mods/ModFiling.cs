@@ -109,7 +109,9 @@ public sealed class ModFiling(IModConfigStore configs, IModFileOperations files,
         var name = Path.GetFileName(original);
 
         // Never renamed on the way back: whatever sits in the old place now is the user's.
-        if (PathComparer.TryResolveExisting(original, out var taken) && Directory.Exists(taken))
+        // A parent built around this mod is removed by MoveAsync only if it holds nothing else.
+        if (PathComparer.TryResolveExisting(original, out var taken) && Directory.Exists(taken)
+            && !PathComparer.AreSameOnDisk(Path.GetDirectoryName(PathComparer.Resolve(currentFolder)), taken))
         {
             throw new ModOperationException(
                 $"'{name}' could not go back to '{PathDisplay.Show(original)}', because something is there now. " +

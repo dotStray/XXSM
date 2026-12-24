@@ -16,6 +16,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly INotificationService _notifications;
     private readonly ViewModelWorkRunner _runner;
     private readonly ITextCatalogue _text;
+    private readonly ILogger _logger;
     private readonly NavigationItemViewModel _charactersItem;
     private readonly NavigationItemViewModel _notificationsItem;
     private readonly NavigationItemViewModel _modsItem;
@@ -66,7 +67,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         ModInstallViewModel install,
         PackUpdateWatcher packUpdates,
         AppUpdateWatcher appUpdates,
-        NoticePopupsViewModel noticePopups)
+        NoticePopupsViewModel noticePopups,
+        ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(settings);
@@ -93,6 +95,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _appUpdates = appUpdates;
         ArgumentNullException.ThrowIfNull(noticePopups);
         NoticePopups = noticePopups;
+        ArgumentNullException.ThrowIfNull(logger);
+        _logger = logger.ForContext<MainWindowViewModel>();
         _columnWidths = columnWidths;
         _sortReview = sortReview;
         _install = install;
@@ -218,7 +222,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 _columnWidths.Load(settings);
                 IsFirstRun = !settings.FirstRunCompleted;
 
-                await LoadGamesAsync(settings, ct).ConfigureAwait(true);
+                await LoadGamesAsync(settings, SelectedGame?.GameId, ct).ConfigureAwait(true);
 
                 await Downloads.LoadAsync(ct).ConfigureAwait(true);
 

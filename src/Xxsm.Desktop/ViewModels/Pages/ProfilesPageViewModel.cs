@@ -310,8 +310,12 @@ public sealed partial class ProfilesPageViewModel : PageViewModel, IProfileActio
                 }
                 finally
                 {
-                    await ShowModsAsync(profile.Id, ct).ConfigureAwait(true);
-                    await ReloadAsync(ct).ConfigureAwait(true);
+                    // Leaving cancels the panel refresh, not the offer to undo a saved edit.
+                    await _work.RunAsync(Heading, async token =>
+                    {
+                        await ShowModsAsync(profile.Id, token).ConfigureAwait(true);
+                        await ReloadAsync(token).ConfigureAwait(true);
+                    }, ct).ConfigureAwait(true);
                 }
 
                 if (result.Changed.Count == 0)

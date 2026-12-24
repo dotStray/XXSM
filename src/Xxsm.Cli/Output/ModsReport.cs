@@ -23,7 +23,7 @@ public sealed record ModsInventoryReport(
 
 /// <summary>One character folder on disk.</summary>
 /// <param name="Name">The folder's name, exactly as it is on disk.</param>
-/// <param name="KnownToPack">Whether a variant of this name exists in the pack; unknown is not an error.</param>
+/// <param name="KnownToPack">Whether a variant uses this Mods folder name; unknown is not an error.</param>
 /// <param name="ModCount">How many mods it holds.</param>
 /// <param name="EnabledCount">How many of those are enabled.</param>
 /// <param name="Mods">The mods themselves.</param>

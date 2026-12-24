@@ -44,8 +44,10 @@ public sealed partial class CharacterDetailPageViewModel : PageViewModel, IRefre
     private string? _reselectPath;
 
     /// <summary>The mod whose values the edit boxes hold, by its selection key, which switching it on or off does not
-    /// change; a rescan that selects it again keeps what was typed.</summary>
-    private string? _editing;
+    /// change; a rescan that selects it again keeps what was typed. The exact folder and metadata id distinguish
+    /// namesakes and replacements.</summary>
+    private (string Key, string Path, string? Id)? _editing;
+    private bool _clearingRows;
     private bool _restoringSelection;
     private int _totalModCount;
 

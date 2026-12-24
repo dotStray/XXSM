@@ -173,7 +173,7 @@ public sealed partial class DownloadsViewModel : ObservableState, IDisposable
                     () => jobs,
                     job => new DownloadRowViewModel(job, _text)
                     {
-                        IsForThisGame = IsForThisGame(job),
+                        IsForThisGame = _install.IsForSelectedGame(job),
                         IsUpdate = _update.AttachedDownloadId == job.Id,
                     });
 
@@ -245,7 +245,11 @@ public sealed partial class DownloadsViewModel : ObservableState, IDisposable
             return Task.CompletedTask;
         }
 
-        OpenRequested?.Invoke(this, row);
+        // One for another game is refused without leaving the page the user is on.
+        if (_install.IsForSelectedGame(row.Job))
+        {
+            OpenRequested?.Invoke(this, row);
+        }
 
         return InstallAsync(row);
     }
@@ -420,7 +424,7 @@ public sealed partial class DownloadsViewModel : ObservableState, IDisposable
             row.RaiseAll();
         }
 
-        row.IsForThisGame = IsForThisGame(job);
+        row.IsForThisGame = _install.IsForSelectedGame(job);
         row.IsUpdate = _update.AttachedDownloadId == job.Id;
 
         // Finished while its panel was elsewhere: say so, since the strip has just gone.
@@ -451,16 +455,11 @@ public sealed partial class DownloadsViewModel : ObservableState, IDisposable
 
         foreach (var row in Rows)
         {
-            row.IsForThisGame = IsForThisGame(row.Job);
+            row.IsForThisGame = _install.IsForSelectedGame(row.Job);
         }
 
         RaiseCounts();
     }
-
-    /// <summary>Whether an entry can be installed into the open Mods folder; one with no game recorded can.</summary>
-    private bool IsForThisGame(DownloadJob job) =>
-        job.Record.GameId is not { Length: > 0 } game
-        || string.Equals(game, _game.GameId, StringComparison.OrdinalIgnoreCase);
 
     private void RaiseCounts()
     {

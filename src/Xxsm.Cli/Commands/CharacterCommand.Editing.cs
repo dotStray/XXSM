@@ -87,8 +87,12 @@ internal static partial class CharacterCommand
         var clearImage = CliOptions.Option<bool>("--clear-image",
             "Remove the portrait, so initials are drawn instead.");
 
-        var aliases = CliOptions.Option<string[]>("--alias",
-            "Replace the aliases the sorter accepts. Give none to clear them.", multiple: true);
+        var aliases = new Option<string[]>("--alias")
+        {
+            Description = "Replace the aliases the sorter accepts. Give none to clear them.",
+            AllowMultipleArgumentsPerToken = true,
+            Arity = ArgumentArity.ZeroOrMore,
+        };
 
         var hide = CliOptions.Option<bool?>("--hidden",
             "Hide this character from the grid, or show it again with --hidden false.");
@@ -123,18 +127,13 @@ internal static partial class CharacterCommand
             var data = await LoadAsync(provider, parse.GetValue(game)!, parse.GetValue(pack), cancellationToken)
                 .ConfigureAwait(false);
 
-            if (parse.GetValue(resetAll))
+            if (parse.GetValue(resetAll) || WasGiven(parse, reset))
             {
-                var reverted = await editor.ResetAsync(data, id, fields: null, cancellationToken)
+                var fields = parse.GetValue(resetAll) ? null : parse.GetValue(reset);
+                var reverted = await editor.ResetAsync(data, id, fields is { Length: > 0 } ? fields : null, cancellationToken)
                     .ConfigureAwait(false);
 
                 return Report(parse, reverted, "Reset");
-            }
-
-            if (parse.GetValue(reset) is { Length: > 0 } fields)
-            {
-                var partial = await editor.ResetAsync(data, id, fields, cancellationToken).ConfigureAwait(false);
-                return Report(parse, partial, "Reset");
             }
 
             if (parse.GetValue(unlock))
@@ -170,10 +169,8 @@ internal static partial class CharacterCommand
 
             if (edit.IsEmpty)
             {
-                CliOutput.WriteError(
+                return CliOutput.Fail(parse,
                     "Nothing to change. Pass one of the options above, or --reset to go back to the pack.");
-
-                return 1;
             }
 
             var result = await editor.EditAsync(data, id, edit, cancellationToken).ConfigureAwait(false);

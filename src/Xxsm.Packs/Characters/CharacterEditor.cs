@@ -227,11 +227,30 @@ public sealed partial class CharacterEditor(
                     fields.Add(OverlayFields.Attributes);
                 }
 
-                if (fields.Count == 0 && variant.Origin != VariantOrigin.Custom && !HasOwnHashes(overlay, internalName))
+                entry = ForgetPins(entry, field => field switch
                 {
-                    return variants.Remove(internalName)
-                        ? OverlayUpdate.Write(overlay with { GameId = data.GameId, Variants = variants }, (Origin: (VariantOrigin?)VariantOrigin.Pack, Fields: fields))
-                        : OverlayUpdate.Keep((Origin: (VariantOrigin?)null, Fields: fields));
+                    OverlayFields.DisplayName => edit.DisplayName.IsSet,
+                    OverlayFields.BaseCharacterId => edit.BaseCharacterId.IsSet,
+                    OverlayFields.ModFilesName => edit.ModFilesName.IsSet,
+                    OverlayFields.Image => edit.Image.IsSet,
+                    OverlayFields.Notes => edit.Notes.IsSet,
+                    OverlayFields.IsDefaultVariant => edit.IsDefaultVariant.IsSet,
+                    OverlayFields.Hidden => edit.Hidden.IsSet,
+                    OverlayFields.Aliases => edit.Aliases.IsSet,
+                    OverlayFields.Attributes => edit.Attributes.IsSet,
+                    _ => false,
+                });
+
+                if (!HasCorrections(overlay, internalName, entry, fields))
+                {
+                    if (!variants.Remove(internalName))
+                    {
+                        return OverlayUpdate.Keep((Origin: (VariantOrigin?)null, Fields: fields, Count: variant.Hashes.Count));
+                    }
+
+                    var released = ReleaseHashes(overlay with { GameId = data.GameId, Variants = variants }, internalName, entry);
+                    return OverlayUpdate.Write(released, (Origin: (VariantOrigin?)VariantOrigin.Pack, Fields: fields,
+                        Count: GameDataService.HashCount(data.Pack, internalName, released)));
                 }
 
                 // Touching any field of a pack variant makes it modified and locks it, on purpose.
@@ -246,7 +265,7 @@ public sealed partial class CharacterEditor(
 
                 return OverlayUpdate.Write(
                     overlay with { GameId = data.GameId, Variants = variants },
-                    (Origin: (VariantOrigin?)(entry.Origin ?? VariantOrigin.Modified), Fields: fields));
+                    (Origin: (VariantOrigin?)(entry.Origin ?? VariantOrigin.Modified), Fields: fields, Count: variant.Hashes.Count));
             },
             cancellationToken).ConfigureAwait(false);
 
@@ -270,7 +289,7 @@ public sealed partial class CharacterEditor(
                 Origin = VariantOrigin.Pack,
                 Changed = true,
                 Diagnostics = diagnostics,
-                HashCount = variant.Hashes.Count,
+                HashCount = edited.Count,
             };
         }
 

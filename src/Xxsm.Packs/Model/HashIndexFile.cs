@@ -15,6 +15,10 @@ public sealed record HashIndexFile
 /// <summary>One hash, attributed to one variant.</summary>
 public sealed record PackHashEntry
 {
+    /// <summary>Unrecognised properties, kept when rewriting an overlay addition or removal.</summary>
+    [JsonExtensionData]
+    public IDictionary<string, JsonElement>? AdditionalData { get; set; }
+
     /// <summary>The <see cref="PackVariant.InternalName"/> this hash belongs to.</summary>
     [JsonPropertyName("variant")]
     public string Variant { get; init; } = string.Empty;

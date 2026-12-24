@@ -104,7 +104,8 @@ public sealed partial class StudioPageViewModel
                 }
                 finally
                 {
-                    await LoadListAsync(ct).ConfigureAwait(true);
+                    // Leaving cancels the list refresh, not the offer to restore a trashed draft.
+                    await _runner.RunAsync(Heading, LoadListAsync, ct).ConfigureAwait(true);
                 }
 
                 _notifications.AddWithUndo(

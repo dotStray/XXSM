@@ -85,7 +85,7 @@ public sealed class IniOriginalsService(
 
             var after = scope == IniRevertScope.Everything
                 ? analysis.OriginalBytes
-                : IniEditor.Apply(analysis.Current, [.. wanted.Select(line => new IniEdit(line.Line, line.Change.Original))]);
+                : IniEditor.Apply(analysis.Current, [.. wanted.Select(line => line.Revert)]);
 
             planned.Add(new IniRewriteFile(analysis.Path, analysis.Changed.File, analysis.Current.ToBytes(), after, wanted.Count));
         }
@@ -97,6 +97,8 @@ public sealed class IniOriginalsService(
 
         cancellationToken.ThrowIfCancellationRequested();
 
+        var config = await ReadConfigAsync(root, cancellationToken).ConfigureAwait(false);
+        var originalsId = await IdentifyOriginalsAsync(root, config, cancellationToken).ConfigureAwait(false);
         var trashed = await TrashCopiesAsync(root, planned, cancellationToken).ConfigureAwait(false);
 
         await WriteAllAsync(planned, file => file.After, file => file.Before, root).ConfigureAwait(false);
@@ -106,7 +108,7 @@ public sealed class IniOriginalsService(
             _logger.Information("Put back {Scope} of {Path} from its kept original {Original}", scope, file.Path, ModInis.OriginalOf(root, file.Path));
         }
 
-        return new IniRewrite(root, planned, trashed);
+        return new IniRewrite(root, planned, trashed) { FolderId = config?.Id, OriginalsId = originalsId };
     }
 
     /// <inheritdoc />
@@ -128,6 +130,8 @@ public sealed class IniOriginalsService(
             before[file] = await ReadBytesAsync(ModInis.Resolve(root, file), cancellationToken).ConfigureAwait(false);
         }
 
+        var config = await ReadConfigAsync(root, cancellationToken).ConfigureAwait(false);
+        var originalsId = await IdentifyOriginalsAsync(root, config, cancellationToken).ConfigureAwait(false);
         await settings.WriteAsync(
             root,
             [.. changing.Select(setting => new SavedSettingEdit(setting.File, setting.Line, setting.Default, setting.InGame!))],
@@ -142,7 +146,72 @@ public sealed class IniOriginalsService(
             written.Add(new IniRewriteFile(path, file, bytes, after, changing.Count(setting => setting.File == file)));
         }
 
-        return new IniRewrite(root, written, []);
+        return new IniRewrite(root, written, []) { FolderId = config?.Id, OriginalsId = originalsId };
+    }
+
+    // Reuse one marker across rewrites so undoing a later edit does not invalidate an earlier one.
+    private async Task<Guid?> IdentifyOriginalsAsync(string root, ModConfig? config, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(config?.Id))
+        {
+            return null;
+        }
+
+        var existing = await ReadMarkerAsync(root, cancellationToken).ConfigureAwait(false);
+        if (existing.HasValue)
+        {
+            return existing;
+        }
+
+        var folder = OriginalsFolder(root);
+        var path = Path.Combine(folder, ".undo-id");
+        var id = Guid.NewGuid();
+        try
+        {
+            Directory.CreateDirectory(folder);
+            await using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, true);
+            await stream.WriteAsync(id.ToByteArray(), CancellationToken.None).ConfigureAwait(false);
+            _logger.Information("Identified kept originals of {Mod} at {Path}", root, path);
+            return id;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ModOperationException($"Could not identify the kept originals: {ex.Message}", path, ex);
+        }
+    }
+
+    private static async Task<Guid?> ReadMarkerAsync(string root, CancellationToken cancellationToken)
+    {
+        var folder = OriginalsFolder(root);
+        var marker = new FileInfo(Path.Combine(folder, ".undo-id"));
+        try
+        {
+            if (new DirectoryInfo(Path.Combine(root, ModConfigSchema.DirectoryName)).LinkTarget is not null ||
+                new DirectoryInfo(folder).LinkTarget is not null || marker.LinkTarget is not null)
+            {
+                throw new ModOperationException("Cannot identify kept originals through a link.", marker.FullName);
+            }
+
+            return marker.Exists && marker.Length == 16
+                ? new Guid(await File.ReadAllBytesAsync(marker.FullName, cancellationToken).ConfigureAwait(false))
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ModOperationException($"Could not read the kept originals' identity: {ex.Message}", marker.FullName, ex);
+        }
+    }
+
+    private async Task<ModConfig?> ReadConfigAsync(string folder, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(folder, ModConfigSchema.DirectoryName, ModConfigSchema.FileName);
+        if (!PathComparer.TryResolveExisting(path, out _))
+        {
+            return null;
+        }
+
+        var mod = await repository.ReadModAsync(folder, cancellationToken).ConfigureAwait(false);
+        return mod.ConfigError is { } error ? throw new ModOperationException(error, folder) : mod.Config;
     }
 
     /// <inheritdoc />
@@ -150,7 +219,21 @@ public sealed class IniOriginalsService(
     {
         ArgumentNullException.ThrowIfNull(rewrite);
 
-        foreach (var file in rewrite.Files)
+        cancellationToken.ThrowIfCancellationRequested();
+        if (rewrite.IsEmpty)
+        {
+            return;
+        }
+
+        var lookup = rewrite.OriginalsId is { } id
+            ? ModFolderLookup.FindMatchingAsync(rewrite.ModFolder,
+                async path => await ReadMarkerAsync(path, cancellationToken).ConfigureAwait(false) == id, cancellationToken)
+            : ModFolderLookup.FindAsync(rewrite.ModFolder, rewrite.FolderId, ReadConfigAsync, cancellationToken);
+        var root = await lookup.ConfigureAwait(false) ?? throw new ModOperationException(
+                $"The mod at '{PathDisplay.Show(rewrite.ModFolder)}' is no longer there. Nothing was undone.", rewrite.ModFolder);
+        var resolved = rewrite.Files.Select(file => file with { Path = ModInis.Resolve(root, file.File) }).ToList();
+
+        foreach (var file in resolved)
         {
             byte[] now;
 
@@ -174,9 +257,9 @@ public sealed class IniOriginalsService(
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        await WriteAllAsync(rewrite.Files, file => file.Before, file => file.After, rewrite.ModFolder).ConfigureAwait(false);
+        await WriteAllAsync(resolved, file => file.Before, file => file.After, root).ConfigureAwait(false);
 
-        _logger.Information("Undid the change to {Count} INIs in {Mod}", rewrite.Files.Count, rewrite.ModFolder);
+        _logger.Information("Undid the change to {Count} INIs in {Mod}", resolved.Count, root);
     }
 
     /// <inheritdoc />
@@ -378,8 +461,12 @@ public sealed class IniOriginalsService(
 
             if (!Same(identity.Kind, was.Value, now.Value))
             {
+                var revert = new IniEdit(now.Line, was.Line.Value ?? string.Empty)
+                {
+                    RemoveAssignment = was.Line.Kind == IniLineKind.Directive,
+                };
                 lines.Add(new ChangedLine(
-                    new IniChange(identity.Kind, now.Section, now.Name, was.Value, now.Value), identity, now.Line));
+                    new IniChange(identity.Kind, now.Section, now.Name, was.Value, now.Value), identity, revert));
             }
         }
 
@@ -512,7 +599,7 @@ public sealed class IniOriginalsService(
 
     private sealed record IndexedLine(IniLine Line, string Section, string Name, string Value);
 
-    private sealed record ChangedLine(IniChange Change, LineIdentity Identity, IniLine Line);
+    private sealed record ChangedLine(IniChange Change, LineIdentity Identity, IniEdit Revert);
 
     private sealed record Analysis(ChangedIni Changed, IReadOnlyList<ChangedLine> Lines, string Path, IniDocument Current, byte[] OriginalBytes);
 }

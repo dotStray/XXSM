@@ -177,12 +177,20 @@ public sealed partial class ModInstallViewModel
         }
 
         Reset();
+        var opening = _opening;
 
         SourceName = GameBananaUrl.ForMod(modId);
         TargetName = targetDisplayName;
         _askTargetVariantId = targetVariantId;
-        IsOpen = true;
         IsReading = true;
+        IsOpen = true;
+
+        // An update that cannot be hidden closes the card as it opens.
+        if (opening != _opening)
+        {
+            return;
+        }
+
         RaiseCounts();
 
         if (!again)
@@ -190,6 +198,11 @@ public sealed partial class ModInstallViewModel
             var copies = await _copies
                 .FindAsync(modId, game.GameId, game.Inventory, cancellationToken)
                 .ConfigureAwait(true);
+
+            if (opening != _opening)
+            {
+                return;
+            }
 
             if (copies.Download is { IsRunning: true } running)
             {
@@ -203,7 +216,12 @@ public sealed partial class ModInstallViewModel
             {
                 IsReading = false;
                 await OpenFromDownloadAsync(ready.Id, cancellationToken).ConfigureAwait(true);
-                GameBananaNote = text[nameof(Strings.GameBanana_Already_Downloaded)];
+
+                // The card may have been closed, or opened on something else, while the archive was read.
+                if (AttachedDownloadId == ready.Id)
+                {
+                    GameBananaNote = text[nameof(Strings.GameBanana_Already_Downloaded)];
+                }
 
                 return;
             }
@@ -220,20 +238,19 @@ public sealed partial class ModInstallViewModel
         GameBananaNote = text[nameof(Strings.GameBanana_Prompt_Reading)];
         RaiseCounts();
 
-        // The panel's own token, so Cancel really stops the page read.
-        using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _reading = reading;
-
         GameBananaMod? page = null;
 
-        var ran = await work.RunAsync(
+        // With the panel's own token, so Cancel really stops the page read.
+        var ran = await ReadAsync(
+            opening,
             text[nameof(Strings.GameBanana_Prompt_Heading)],
             async ct => page = await gameBanana.GetModAsync(modId, cancellationToken: ct).ConfigureAwait(true),
-            reading.Token).ConfigureAwait(true);
+            cancellationToken).ConfigureAwait(true);
 
-        _reading = null;
-        IsReading = false;
-        RaiseCounts();
+        if (opening != _opening)
+        {
+            return;
+        }
 
         if (!ran || page is null)
         {

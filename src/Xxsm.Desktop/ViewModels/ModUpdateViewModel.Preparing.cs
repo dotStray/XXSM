@@ -42,6 +42,7 @@ public sealed partial class ModUpdateViewModel
 
         ModUpdatePlan? plan = null;
         var source = _source;
+        var gameId = _gameId;
         var choose = false;
 
         await _work.RunAsync(
@@ -63,7 +64,7 @@ public sealed partial class ModUpdateViewModel
                     }
 
                     plan = await _updater
-                        .PlanAsync(source, _game.GameId, fileId, Watch, ct)
+                        .PlanAsync(source, gameId, fileId, Watch, ct)
                         .ConfigureAwait(true);
                 }
                 catch (GameBananaDownloadBlockedException ex)

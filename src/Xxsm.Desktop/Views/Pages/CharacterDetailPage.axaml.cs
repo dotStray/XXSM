@@ -408,8 +408,8 @@ public partial class CharacterDetailPage : UserControl
 
         System.Windows.Input.ICommand? command = e.Key switch
         {
-            Key.Space => model.ToggleSelectedCommand,
-            Key.Delete => model.DeleteSelectedCommand,
+            Key.Space when !model.IsAnyPanelOpen => model.ToggleSelectedCommand,
+            Key.Delete when !model.IsAnyPanelOpen => model.DeleteSelectedCommand,
             Key.Escape => model.BackCommand,
             _ => null,
         };

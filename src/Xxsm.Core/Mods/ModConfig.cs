@@ -53,6 +53,10 @@ public sealed record ModConfig
     [JsonPropertyName("dateAdded")]
     public DateTimeOffset? DateAdded { get; init; }
 
+    /// <summary>When XXSM last replaced the installed files, or null if no update has been recorded.</summary>
+    [JsonPropertyName("dateUpdated")]
+    public DateTimeOffset? DateUpdated { get; init; }
+
     /// <summary>The character a person filed this mod under. Auto-sort never overrides it.</summary>
     [JsonPropertyName("variantOverride")]
     public string? VariantOverride { get; init; }

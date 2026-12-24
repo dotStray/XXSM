@@ -128,7 +128,7 @@ public sealed class ModEnrichmentService(
                 return updated with
                 {
                     ModUrl = mod.PageUrl.AbsoluteUri,
-                    GameBanana = (updated.GameBanana ?? new ModGameBananaInfo()) with
+                    GameBanana = updated.GameBanana?.ModId == mod.ModId ? updated.GameBanana : new ModGameBananaInfo
                     {
                         ModId = mod.ModId,
                         DateModifiedTs = mod.DateModifiedTs,

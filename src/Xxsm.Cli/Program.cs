@@ -12,25 +12,39 @@ internal static class Program
     private const int CancelledExitCode = 130;
 
     /// <summary>Parses the command line and runs the selected command.</summary>
-    /// <remarks>An <see cref="XxsmException"/> prints its message alone; the stack trace only under
+    /// <remarks>An <see cref="XxsmException"/> or file error prints its message alone; the stack trace only under
     /// <c>--verbose</c>.</remarks>
     /// <param name="args">Raw process arguments.</param>
     /// <returns>The process exit code. 0 on success.</returns>
     private static async Task<int> Main(string[] args)
     {
         var parse = RootCommandFactory.Create().Parse(args);
+        var json = parse.GetValue(GlobalOptions.Json);
+        if (json && parse.Errors.Count > 0)
+        {
+            return CliOutput.Fail(parse, string.Join(Environment.NewLine, parse.Errors.Select(error => error.Message)));
+        }
 
         // Off on purpose: the default handler prints a stack trace over the one line the user needs.
         var invocation = new InvocationConfiguration { EnableDefaultExceptionHandler = false };
+        // Only the parser's own actions (help and version) use the invocation writer.
+        using var parserOutput = json ? new StringWriter(CultureInfo.InvariantCulture) : null;
+        if (parserOutput is not null)
+        {
+            invocation.Output = parserOutput;
+        }
 
         try
         {
-            return await parse.InvokeAsync(invocation).ConfigureAwait(false);
+            var exitCode = await parse.InvokeAsync(invocation).ConfigureAwait(false);
+            return parserOutput is not null && parserOutput.GetStringBuilder().Length > 0
+                ? CliJson.Write(new CommandLineReport(parserOutput.ToString().TrimEnd()), exitCode)
+                : exitCode;
         }
-        catch (XxsmException ex)
+        catch (Exception ex) when (ex is XxsmException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             // Standard error, so --json output on standard out stays clean.
-            Console.Error.WriteLine(ex.Message);
+            var exitCode = CliOutput.Fail(parse, ex.Message, FailureExitCode);
 
             if (ex is Xxsm.Core.GameBanana.GameBananaFileChoiceException)
             {
@@ -43,12 +57,11 @@ internal static class Program
                 Console.Error.WriteLine(ex);
             }
 
-            return FailureExitCode;
+            return exitCode;
         }
         catch (OperationCanceledException)
         {
-            Console.Error.WriteLine("Cancelled. Nothing further has been changed.");
-            return CancelledExitCode;
+            return CliOutput.Fail(parse, "Cancelled. Nothing further has been changed.", CancelledExitCode);
         }
     }
 }

@@ -143,7 +143,7 @@ public sealed partial class ModInstallViewModel
 
         if (!ReferenceEquals(_job, job))
         {
-            Detach();
+            Reset();
         }
 
         _job = job;
@@ -180,6 +180,13 @@ public sealed partial class ModInstallViewModel
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
 
+        if (downloads.Jobs.FirstOrDefault(entry => entry.Id == id) is { } job && !IsForSelectedGame(job))
+        {
+            RefuseOtherGame(job);
+
+            return;
+        }
+
         if (game.Data is null)
         {
             return;
@@ -204,7 +211,6 @@ public sealed partial class ModInstallViewModel
             return;
         }
 
-        Detach();
         Reset();
 
         AttachedDownloadId = id;
@@ -220,12 +226,41 @@ public sealed partial class ModInstallViewModel
             .ConfigureAwait(true);
     }
 
+    /// <summary>Whether a download can be installed into the open Mods folder; one with no game recorded can.</summary>
+    internal bool IsForSelectedGame(DownloadJob job) =>
+        job.Record.GameId is not { Length: > 0 } theirs
+        || string.Equals(theirs, game.GameId, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Says a download is for another game, and offers to switch to that game when it is installed.</summary>
+    private void RefuseOtherGame(DownloadJob job)
+    {
+        // The panel was watching it arrive, and has nothing more to show.
+        if (AttachedDownloadId == job.Id)
+        {
+            Close();
+        }
+
+        var theirs = installedGameWithId(job.Record.GameId!);
+
+        notifications.Add(
+            NotificationSeverity.Warning,
+            job.Record.Name ?? job.Record.FileName ?? text[nameof(Strings.Downloads_Unnamed)],
+            text[nameof(Strings.Downloads_OtherGame)],
+            action: theirs is null ? null : new AsyncRelayCommand(() => switchGame(theirs.GameId)),
+            actionText: theirs is null
+                ? null
+                : text.Format(nameof(Strings.GameBanana_OtherGame_Switch), theirs.DisplayName));
+
+        logger.Information(
+            "GameBanana download {ModId} is for {TheirGame}, not the selected {OurGame}; not opened",
+            job.Record.ModId, job.Record.GameId, game.GameId);
+    }
+
     /// <summary>Leaves the download running and takes the panel off the screen.</summary>
     [RelayCommand]
     public void HideDownload()
     {
         IsOpen = false;
-        Detach();
         Reset();
         RaiseCounts();
     }
@@ -240,7 +275,6 @@ public sealed partial class ModInstallViewModel
         }
 
         IsOpen = false;
-        Detach();
         Reset();
         RaiseCounts();
     }
@@ -369,7 +403,6 @@ public sealed partial class ModInstallViewModel
 
             case DownloadState.Cancelled:
                 IsOpen = false;
-                Detach();
                 Reset();
                 RaiseCounts();
 

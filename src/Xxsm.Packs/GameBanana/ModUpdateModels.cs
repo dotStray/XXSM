@@ -18,7 +18,7 @@ public enum ModUpdateChangeKind
 /// <summary>One file an update adds, replaces or removes.</summary>
 /// <param name="RelativePath">Its path inside the mod, with <c>/</c> separators.</param>
 /// <param name="Kind">What happens to it.</param>
-/// <param name="MayBeEdited">For a replaced <c>.ini</c>: whether it changed after XXSM added the mod.</param>
+/// <param name="MayBeEdited">For a replaced <c>.ini</c>: whether it changed after XXSM added or last updated the mod.</param>
 public sealed record ModUpdateFileChange(string RelativePath, ModUpdateChangeKind Kind, bool MayBeEdited = false);
 
 /// <summary>The page an update would come from, read with nothing downloaded, so a file can be chosen.</summary>
@@ -168,5 +168,40 @@ public sealed class ModUpdatePlan : IDisposable
 /// <param name="Removed">How many were removed.</param>
 /// <param name="Carried">What became of the user's key and default changes; null when they were not kept.</param>
 public sealed record ModUpdateResult(
-    string ModFolder, TrashResult Previous, string? Version, int Added, int Replaced, int Removed, IniCarryReport? Carried = null);
+    string ModFolder, TrashResult Previous, string? Version, int Added, int Replaced, int Removed, IniCarryReport? Carried = null)
+{
+    /// <summary>The installed folder's identity, when known, for undo after switching.</summary>
+    internal string? FolderId { get; init; }
+
+    // A switch renames the directory without touching its files. For a receipt without
+    // mod.json, require both the directory and a regular file to be unchanged.
+    private readonly FolderStamp? _stamp = FolderStamp.Read(ModFolder);
+
+    internal bool MatchesUnlabelledFolder(string path) => _stamp is not null && _stamp == FolderStamp.Read(path);
+
+    private sealed record FolderStamp(DateTime Created, DateTime Written, string Name, long Length, DateTime FileCreated, DateTime FileWritten)
+    {
+        internal static FolderStamp? Read(string path)
+        {
+            try
+            {
+                var folder = new DirectoryInfo(path);
+                if (!folder.Exists || folder.LinkTarget is not null ||
+                    PathComparer.TryResolveExisting(Path.Combine(path, ModConfigSchema.DirectoryName, ModConfigSchema.FileName), out _))
+                {
+                    return null;
+                }
+
+                var file = folder.EnumerateFiles().FirstOrDefault(f => f.LinkTarget is null);
+                return file is null ? null : new FolderStamp(folder.CreationTimeUtc, folder.LastWriteTimeUtc,
+                    file.Name, file.Length, file.CreationTimeUtc, file.LastWriteTimeUtc);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The update has already been installed. Refuse an unverifiable Undo rather than failing the update.
+                return null;
+            }
+        }
+    }
+}
 

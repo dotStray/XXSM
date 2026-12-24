@@ -14,7 +14,8 @@ public sealed partial class CharacterDetailPageViewModel
     /// <param name="character">The tile to show.</param>
     /// <param name="selectPath">The mod to select, or null for none.</param>
     /// <param name="skin">The skin whose tab to open on, or null for the character's own.</param>
-    private void Show(CharacterTileViewModel character, string? selectPath, string? skin)
+    /// <param name="refresh">Keep the current selection, filters and edits while refreshing the pack.</param>
+    private void Show(CharacterTileViewModel character, string? selectPath, string? skin, bool refresh = false)
     {
         ArgumentNullException.ThrowIfNull(character);
 
@@ -22,11 +23,17 @@ public sealed partial class CharacterDetailPageViewModel
         _portraitHandle = null;
         Portrait = null;
 
+        var showAll = refresh && IsShowingAllSkins;
         _character = character;
-        _selectedRows = [];
-        SearchText = string.Empty;
-        StatusFilter = ModStatusFilter.All;
-        SortMode = ModSortMode.Name;
+        if (!refresh)
+        {
+            _selectedRows = [];
+            _editing = null;
+            SearchText = string.Empty;
+            StatusFilter = ModStatusFilter.All;
+            SortMode = ModSortMode.Name;
+        }
+
         MovePicker.Cancel();
         PendingConfirmationMessage = null;
         _pendingConfirmation = null;
@@ -47,7 +54,7 @@ public sealed partial class CharacterDetailPageViewModel
         // The setter does nothing when the value is unchanged, so RebuildRows below runs regardless.
         SelectedSkinFilter = SkinFilters.FirstOrDefault(filter => string.Equals(
                                  filter.InternalName,
-                                 skin ?? character.Variant?.InternalName,
+                                 showAll ? null : skin ?? character.Variant?.InternalName,
                                  StringComparison.OrdinalIgnoreCase))
                              ?? SkinFilters.FirstOrDefault();
 
@@ -64,8 +71,12 @@ public sealed partial class CharacterDetailPageViewModel
         OnPropertiesChanged(
             nameof(Heading), nameof(Initial), nameof(HasCharacter), nameof(IsPlace), nameof(HasSkinFilters),
             nameof(IsShowingAllSkins));
-        RaiseSelectionChanged();
-        _reselectPath = selectPath;
+        if (!refresh)
+        {
+            RaiseSelectionChanged();
+            _reselectPath = selectPath;
+        }
+
         RebuildRows();
 
         if (_game.Data is { } data && character.Variant is { } variant)
@@ -74,8 +85,11 @@ public sealed partial class CharacterDetailPageViewModel
             Track(LoadSkinPortraitsAsync(data, character));
         }
 
-        // The rows came from the last scan: show at once, then rescan to correct them.
-        Track(_rescan(ActivationToken));
+        // The rows came from the last scan: show at once, then rescan to correct them. A pack reload already rescans.
+        if (!refresh)
+        {
+            Track(_rescan(ActivationToken));
+        }
     }
 
     /// <summary>Returns to the character grid; with the Character Manager open, closes that first.</summary>
@@ -105,17 +119,13 @@ public sealed partial class CharacterDetailPageViewModel
             return;
         }
 
-        var wasShowingAll = IsShowingAllSkins;
-        var skin = SelectedSkinFilter?.InternalName;
-
         if (FindAgain(shown, data) is not { } match)
         {
             _goBack();
             return;
         }
 
-        Show(match);
-        ReturnToSkin(wasShowingAll, skin);
+        Show(match, null, SelectedSkinFilter?.InternalName, refresh: true);
     }
 
     /// <summary>Shows the character this page was left on again, read afresh, as it was left.</summary>
@@ -150,8 +160,9 @@ public sealed partial class CharacterDetailPageViewModel
 
     /// <summary>Shows whichever page holds a mod, with that mod selected and its skin's tab chosen.</summary>
     /// <param name="modFolder">The mod's own folder, as the last scan found it.</param>
+    /// <param name="activate">Puts the page on screen once the mod and its tile have been found.</param>
     /// <returns>False when the last scan has no such mod, and nothing changed.</returns>
-    public bool ShowMod(string modFolder)
+    public bool ShowMod(string modFolder, Action? activate = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modFolder);
 
@@ -167,6 +178,7 @@ public sealed partial class CharacterDetailPageViewModel
         var member = tile.Family.FirstOrDefault(variant =>
             string.Equals(variant.ModFilesName, mod.VariantFolderName, StringComparison.OrdinalIgnoreCase));
 
+        activate?.Invoke();
         Show(tile, mod.Path, member?.InternalName);
 
         return true;

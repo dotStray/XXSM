@@ -91,9 +91,8 @@ internal static partial class ModOperationCommands
 
             if (clearing == (wanted is { Length: > 0 }))
             {
-                Console.Error.WriteLine(
+                return CliOutput.Fail(parse,
                     "Give a name, or --clear to remove the one that is there. Not both, not neither.");
-                return 1;
             }
 
             var store = provider.GetRequiredService<IModConfigStore>();

@@ -183,8 +183,7 @@ internal static class StudioEditCommands
         {
             if (parse.GetValue(asBase) == parse.GetValue(skinOf) is { Length: > 0 })
             {
-                CliOutput.WriteError("Say either --skin-of <character> or --base.");
-                return Task.FromResult(1);
+                return Task.FromResult(CliOutput.Fail(parse, "Say either --skin-of <character> or --base."));
             }
 
             return EditAsync(parse, parse.GetValue(game)!, (_, draft, _) =>
@@ -302,6 +301,11 @@ internal static class StudioEditCommands
 
                 if (parse.GetValue(replace))
                 {
+                    if (parsed.IsEmpty && !string.IsNullOrWhiteSpace(text))
+                    {
+                        throw new ModOperationException("The pasted text holds no hashes; the character's list was not changed.");
+                    }
+
                     var replaced = DraftEdits.ReplaceHashes(draft, id, parsed.Entries);
                     draft = replaced.Draft;
                     notes.Add(

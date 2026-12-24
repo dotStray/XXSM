@@ -169,9 +169,9 @@ public sealed partial class SortRunner(
 
                 var destination = Path.Combine(root, row.DestinationFolderName);
 
-                // Asked before the move: afterwards the folder always exists.
+                // Asked before the move: afterwards the folder always exists, even when built around the mod itself.
                 var created = !PathComparer.TryResolveExisting(destination, out var existing) ||
-                              !Directory.Exists(existing);
+                              !Directory.Exists(existing) || PathComparer.AreSameOnDisk(row.Mod.Path, existing);
 
                 try
                 {
@@ -191,14 +191,19 @@ public sealed partial class SortRunner(
                         RunId = runId,
                         At = time.GetUtcNow(),
                         Kind = SortJournalEntryKind.Move,
+                        FolderId = row.Mod.Config?.Id,
                         From = Relative(root, result.FromPath),
                         To = Relative(root, result.ToPath),
                         Decision = row.Decision with { Root = Relative(root, result.ToPath) },
                         CreatedFolder = created ? row.DestinationFolderName : null,
                     });
 
-                    await RecordSortResultAsync(result.ToPath, row, startedAt, cancellationToken)
+                    var saved = await RecordSortResultAsync(result.ToPath, row, startedAt, cancellationToken)
                         .ConfigureAwait(false);
+                    if (saved is not null)
+                    {
+                        journalled[^1] = journalled[^1] with { FolderId = saved.Id };
+                    }
                 }
                 catch (ModOperationException ex)
                 {
@@ -233,12 +238,12 @@ public sealed partial class SortRunner(
         PathComparer.TryGetRelativePath(root, path) ?? PathComparer.Normalize(path);
 
     /// <summary>Writes the audit trail into the mod's own <c>.xxsm/mod.json</c>; a failure is not fatal.</summary>
-    private async Task RecordSortResultAsync(
+    private async Task<ModConfig?> RecordSortResultAsync(
         string modPath, SortRunRow row, DateTimeOffset at, CancellationToken cancellationToken)
     {
         try
         {
-            await configs.UpdateAsync(
+            return await configs.UpdateAsync(
                     modPath,
                     config => config with
                     {
@@ -263,6 +268,7 @@ public sealed partial class SortRunner(
                 "Moved {Mod} but could not record why in its {File}",
                 modPath,
                 Path.Combine(ModConfigSchema.DirectoryName, ModConfigSchema.FileName));
+            return null;
         }
     }
 }

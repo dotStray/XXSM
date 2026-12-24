@@ -16,10 +16,13 @@ public sealed partial class ModFileOperations
 
         var currentName = Path.GetFileName(source);
 
-        // A folder keeps the name it already has; only a new name is checked.
-        var folderName = string.IsNullOrWhiteSpace(name) || string.Equals(name, currentName, StringComparison.Ordinal)
-            ? currentName
-            : RequireUsableName(name, source);
+        // Existing names are kept even if not portable, including the original name of a numbered folder.
+        var folderName = currentName;
+        if (!string.IsNullOrWhiteSpace(name) && !string.Equals(name, currentName, StringComparison.Ordinal))
+        {
+            folderName = ModNames.IsNumberedCopyOf(currentName, name) ? name : RequireUsableName(name, source);
+        }
+
         var parent = EnsureParentDirectory(destinationParent);
 
         // The same folder on disk, not the same spelling: ext4 keeps ganyu and Ganyu apart.
@@ -50,9 +53,11 @@ public sealed partial class ModFileOperations
             return MoveOntoItsOwnParent(source, wanted, folderName);
         }
 
-        var (target, disambiguatedFrom) = ResolveFreeName(parent, folderName);
+        var (target, disambiguatedFrom) = ResolveFreeName(parent, folderName, keepExistingName: !string.IsNullOrWhiteSpace(name));
 
-        if (PathComparer.AreEqual(volumes.GetVolumeRoot(source), volumes.GetVolumeRoot(parent)))
+        // Rename a link itself or fail: the volume resolver and a recursive copy would follow it.
+        if (new DirectoryInfo(source).LinkTarget is not null ||
+            PathComparer.AreEqual(volumes.GetVolumeRoot(source), volumes.GetVolumeRoot(parent)))
         {
             try
             {
@@ -79,7 +84,7 @@ public sealed partial class ModFileOperations
             }
         }
 
-        // Across filesystems: copy, verify, and only then trash the original; never leave both.
+        // Across filesystems: copy, verify, and only then trash the original; never leave two whole copies.
         await CopyDirectoryAsync(source, target, cancellationToken).ConfigureAwait(false);
         VerifyOrRemoveCopy(source, target);
 
@@ -92,17 +97,26 @@ public sealed partial class ModFileOperations
         }
         catch (Exception ex) when (ex is ModOperationException or OperationCanceledException)
         {
-            TryRemovePartialCopy(target);
+            // A trash on another disk can fail part-way through removing the original.
+            var intact = OriginalStillMatches(source, target);
+            if (intact)
+            {
+                TryRemovePartialCopy(target);
+            }
 
             if (ex is OperationCanceledException)
             {
                 throw;
             }
 
+            var recovery = !intact
+                ? $"The verified copy was kept at '{PathDisplay.Show(target)}'. Check what remains at '{PathDisplay.Show(source)}'."
+                : Directory.Exists(target)
+                    ? $"The original is intact, but the copy at '{PathDisplay.Show(target)}' could not be fully removed."
+                    : "The copy was removed again so the mod is not there twice; the original is where it was.";
             throw new ModOperationException(
-                $"'{folderName}' was copied to '{PathDisplay.Show(parent)}', but the original could not be moved to the " +
-                $"trash: {ex.Message} The copy was removed again so the mod is not there twice; the " +
-                "original is where it was.",
+                $"'{folderName}' was copied to '{PathDisplay.Show(parent)}', but moving the original to the trash failed: " +
+                $"{ex.Message} {recovery}",
                 source,
                 ex);
         }
@@ -322,6 +336,22 @@ public sealed partial class ModFileOperations
                 "Nothing has been removed from the original.",
                 source,
                 ex);
+        }
+    }
+
+    /// <summary>Only discard the verified copy if its files and folders are still at the source.</summary>
+    private bool OriginalStillMatches(string source, string target)
+    {
+        try
+        {
+            VerifyCopy(target, source);
+            return FileTree.Directories(target).All(directory =>
+                Directory.Exists(Path.Combine(source, Path.GetRelativePath(target, directory))));
+        }
+        catch (Exception ex) when (ex is ModOperationException or IOException or UnauthorizedAccessException)
+        {
+            _logger.Warning(ex, "Could not confirm the original at {From} is intact; keeping {To}", source, target);
+            return false;
         }
     }
 

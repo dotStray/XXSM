@@ -24,6 +24,10 @@ internal static partial class ConfigCommand
         {
             var store = provider.GetRequiredService<IPackPreferencesStore>();
             var preferences = await store.ReadAsync(cancellationToken).ConfigureAwait(false);
+            if (parse.GetValue(GlobalOptions.Json))
+            {
+                return CliJson.Write(RegistryReport.From(preferences.Registries, changed: false));
+            }
 
             if (preferences.Registries.Count == 0)
             {
@@ -66,6 +70,11 @@ internal static partial class ConfigCommand
             {
                 if (registries.Contains(value, StringComparer.OrdinalIgnoreCase))
                 {
+                    if (parse.GetValue(GlobalOptions.Json))
+                    {
+                        return CliJson.Write(RegistryReport.From(registries, changed: false));
+                    }
+
                     Console.Out.WriteLine($"'{value}' is already configured.");
                     return 0;
                 }
@@ -82,6 +91,11 @@ internal static partial class ConfigCommand
 
             await store.WriteAsync(current with { Registries = registries }, cancellationToken)
                 .ConfigureAwait(false);
+
+            if (parse.GetValue(GlobalOptions.Json))
+            {
+                return CliJson.Write(RegistryReport.From(registries, changed: true));
+            }
 
             Console.Out.WriteLine($"Saved to {PathDisplay.Show(store.PreferencesPath)}");
             return 0;

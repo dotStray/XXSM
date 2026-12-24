@@ -43,6 +43,13 @@ internal static class CliOutput
     /// <summary>Writes a message to standard error, where it cannot corrupt JSON output.</summary>
     public static void WriteError(string message) => Console.Error.WriteLine(message);
 
+    /// <summary>Reports a refusal when there is no command-specific result to print.</summary>
+    public static int Fail(ParseResult parse, string message, int exitCode = 1)
+    {
+        WriteError(message);
+        return parse.GetValue(GlobalOptions.Json) ? CliJson.Write(new ErrorReport(message), exitCode) : exitCode;
+    }
+
     /// <summary>Formats a byte count for a person, in powers of 1024, never rounding a real file to zero.</summary>
     /// <param name="bytes">How many bytes.</param>
     /// <returns>For example <c>812 bytes</c>, <c>1.4 MB</c>.</returns>

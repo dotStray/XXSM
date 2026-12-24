@@ -69,11 +69,10 @@ internal static class IniCommand
             var entry = document.FindSection(sectionName)?.Find(keyName);
             if (entry is null)
             {
-                CliOutput.WriteError(
+                return CliOutput.Fail(parse,
                     document.FindSection(sectionName) is null
                         ? $"{PathDisplay.Show(path)} has no [{sectionName}] section."
                         : $"[{sectionName}] in {PathDisplay.Show(path)} has no '{keyName}' setting.");
-                return 1;
             }
 
             var before = document.Length;

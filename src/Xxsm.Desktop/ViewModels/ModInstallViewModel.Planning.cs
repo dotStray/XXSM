@@ -67,24 +67,34 @@ public sealed partial class ModInstallViewModel
             return;
         }
 
-        // Taken before Reset, which clears it.
+        // Taken before Reset, which clears it. The download only when this source is its archive, or is dropped on the
+        // card of one GameBanana refused; any other source has nothing to do with it.
         var pending = _pending;
         var pendingPicture = _pendingPicture;
         var pendingFile = _pendingFile;
-        var download = _downloadId;
+        var download = pending is not null || IsDownloadBlocked ? _downloadId : null;
 
         Reset();
+        var opening = _opening;
 
         // The archive belongs to the download list, not to this panel.
         AttachedDownloadId = download;
         _pendingFile = pendingFile;
         SourceName = Path.GetFileName(PathComparer.Normalize(source).TrimEnd('/'));
         TargetName = targetDisplayName;
-        IsOpen = true;
         IsReading = true;
+        IsOpen = true;
+
+        // An update that cannot be hidden closes the card as it opens.
+        if (opening != _opening)
+        {
+            return;
+        }
+
         RaiseCounts();
 
-        await work.RunAsync(
+        await ReadAsync(
+            opening,
             Heading,
             async ct =>
             {
@@ -95,6 +105,13 @@ public sealed partial class ModInstallViewModel
                         source, data, modsDirectory, targetVariantId, saved.Sort.ToSortSettings(), ct)
                     .ConfigureAwait(true);
 
+                // Too late for this card, and disposed here because the card only disposes a plan it was given.
+                if (opening != _opening)
+                {
+                    plan.Dispose();
+                    return;
+                }
+
                 _plan = plan;
                 _from = pending is null
                     ? null
@@ -102,21 +119,61 @@ public sealed partial class ModInstallViewModel
 
                 await ShowAsync(plan.Suggested).ConfigureAwait(true);
 
+                if (opening != _opening)
+                {
+                    return;
+                }
+
                 foreach (var diagnostic in plan.Diagnostics)
                 {
                     notifications.Add(NotificationSeverity.Information, Heading, diagnostic.Message);
                 }
             },
             cancellationToken).ConfigureAwait(true);
+    }
 
-        IsReading = false;
-        RaiseCounts();
+    /// <summary>Reads something for the card, cancelled when the card closes or is opened on something else.</summary>
+    /// <param name="opening">The opening of the card it is read for.</param>
+    /// <param name="failureTitle">The headline to show if it fails while the card is still waiting for it.</param>
+    /// <param name="read">The reading.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>False when the reading was cancelled, or failed while the card was still waiting for it.</returns>
+    private async Task<bool> ReadAsync(
+        int opening, string failureTitle, Func<CancellationToken, Task> read, CancellationToken cancellationToken)
+    {
+        using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _reading = reading;
+
+        var ran = await work.RunAsync(
+            failureTitle,
+            async ct =>
+            {
+                try
+                {
+                    await read(ct).ConfigureAwait(true);
+                }
+                catch (Exception exception) when (opening != _opening && exception is not OperationCanceledException)
+                {
+                    logger.Information(exception, "{Title} failed after its card was closed", failureTitle);
+                }
+            },
+            reading.Token).ConfigureAwait(true);
+
+        if (opening == _opening)
+        {
+            _reading = null;
+            IsReading = false;
+            RaiseCounts();
+        }
+
+        return ran;
     }
 
     /// <summary>Puts one reading of the source on the card: a row per mod, and the files it leaves behind.</summary>
     private async Task ShowAsync(InstallGrouping grouping)
     {
         ClearRows();
+        var filling = _filling;
         _shown = grouping;
 
         if (game.Data is not { } data)
@@ -161,6 +218,12 @@ public sealed partial class ModInstallViewModel
                         if (from.Picture is { } picture)
                         {
                             await row.UseFetchedPictureAsync(picture).ConfigureAwait(true);
+
+                            if (filling != _filling)
+                            {
+                                row.Dispose();
+                                return;
+                            }
                         }
                     }
                 }

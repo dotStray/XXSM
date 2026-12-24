@@ -330,6 +330,11 @@ internal static partial class ProfileCommand
                 .RestoreAsync(trashed, cancellationToken)
                 .ConfigureAwait(false);
 
+            if (parse.GetValue(GlobalOptions.Json))
+            {
+                return CliJson.Write(new ProfileRestoreReport(trashed.OriginalPath));
+            }
+
             Console.Out.WriteLine($"Restored {PathDisplay.Show(trashed.OriginalPath)}");
 
             return 0;

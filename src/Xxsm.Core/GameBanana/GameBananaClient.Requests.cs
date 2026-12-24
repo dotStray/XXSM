@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Serialization.Metadata;
 using Xxsm.Core.Settings;
 
 namespace Xxsm.Core.GameBanana;
@@ -6,13 +7,14 @@ namespace Xxsm.Core.GameBanana;
 public sealed partial class GameBananaClient
 {
 
-    private async Task<string> BodyAsync(
+    private async Task<T> PageAsync<T>(
+        JsonTypeInfo<T> type,
         string cacheKey,
         string path,
         long modId,
         GameBananaSettings options,
         bool refresh,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) where T : class
     {
         if (!refresh)
         {
@@ -21,9 +23,18 @@ public sealed partial class GameBananaClient
 
             if (cached is not null)
             {
-                _logger.Debug("Served GameBanana {Path} for mod {ModId} from the cache", path, modId);
-
-                return cached;
+                try
+                {
+                    if (Deserialise(cached, type, modId) is { } page)
+                    {
+                        _logger.Debug("Served GameBanana {Path} for mod {ModId} from the cache", path, modId);
+                        return page;
+                    }
+                }
+                catch (GameBananaException ex)
+                {
+                    _logger.Warning(ex, "Ignoring unreadable GameBanana cache entry {CacheKey}", cacheKey);
+                }
             }
         }
 
@@ -108,9 +119,14 @@ public sealed partial class GameBananaClient
                 HeaderOf(response, "cf-cache-status") ?? "(none)");
         }
 
+        var result = Deserialise(body, type, modId)
+            ?? throw new GameBananaException(
+                $"GameBanana returned nothing at all for mod {modId.ToString(CultureInfo.InvariantCulture)}.",
+                modId);
+
         await _cache.WriteAsync(cacheKey, body, cancellationToken).ConfigureAwait(false);
 
-        return body;
+        return result;
     }
 
     private async Task<HttpResponseMessage> SendAsync(

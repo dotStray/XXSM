@@ -61,6 +61,11 @@ internal static partial class CharacterCommand
             if (parsed.IsEmpty)
             {
                 CliOutput.WriteError("No hashes were understood. Try: xxsm character hashes parse");
+                if (parse.GetValue(GlobalOptions.Json))
+                {
+                    return CliJson.Write(Describe(parsed, learned: null), 1);
+                }
+
                 WriteHashes(parsed);
                 return 1;
             }

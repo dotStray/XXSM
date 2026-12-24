@@ -40,6 +40,10 @@ public sealed partial class CharacterEditor
                           internalName));
         }
 
+        OverlayUpdate<(List<string>? Reset, bool StillOverrides, int Count)> Save(
+            PackOverlay updated, List<string> reset, bool stillOverrides) =>
+            OverlayUpdate.Write(updated, ((List<string>?)reset, stillOverrides, GameDataService.HashCount(data.Pack, internalName, updated)));
+
         var outcome = await overlays.UpdateAsync(
             data.GameId,
             overlay =>
@@ -48,16 +52,23 @@ public sealed partial class CharacterEditor
 
                 if (!variants.TryGetValue(internalName, out var entry))
                 {
-                    return OverlayUpdate.Keep((Reset: (List<string>?)null, StillOverrides: true));
+                    // A hash edit or mode can be left without an entry, and still changes the pack's hashes.
+                    var resetsHashes = named.Count == 0 || named.Contains(OverlayFields.Hashes);
+
+                    return resetsHashes && HasHashOverride(overlay, internalName)
+                        ? Save(
+                            ClearHashes(overlay with { GameId = data.GameId }, internalName),
+                            named.Count == 0 ? [] : [OverlayFields.Hashes], false)
+                        : OverlayUpdate.Keep((Reset: (List<string>?)null, StillOverrides: true, Count: variant.Hashes.Count));
                 }
 
                 if (named.Count == 0)
                 {
                     variants.Remove(internalName);
 
-                    return OverlayUpdate.Write(
+                    return Save(
                         ClearHashes(overlay with { GameId = data.GameId, Variants = variants }, internalName),
-                        (Reset: (List<string>?)[], StillOverrides: false));
+                        [], false);
                 }
 
                 var specified = Specified(entry);
@@ -69,6 +80,7 @@ public sealed partial class CharacterEditor
                     if (canonical == OverlayFields.Hashes)
                     {
                         updatedOverlay = ClearHashes(updatedOverlay, internalName);
+                        entry = entry with { PinnedHashes = null, RestoreMerge = null };
                         reset.Add(OverlayFields.Hashes);
                     }
                     else if (specified.Remove(canonical))
@@ -80,13 +92,12 @@ public sealed partial class CharacterEditor
 
                 if (reset.Count == 0)
                 {
-                    return OverlayUpdate.Keep((Reset: (List<string>?)null, StillOverrides: true));
+                    return OverlayUpdate.Keep((Reset: (List<string>?)null, StillOverrides: true, Count: variant.Hashes.Count));
                 }
 
                 // An entry that no longer overrides anything is removed, so origin goes back to pack.
-                var stillOverrides = specified.Count > 0
-                    || HasOwnHashes(updatedOverlay, internalName)
-                    || variant.Origin == VariantOrigin.Custom;
+                entry = ForgetPins(entry, reset.Contains);
+                var stillOverrides = HasCorrections(updatedOverlay, internalName, entry, specified);
 
                 if (stillOverrides)
                 {
@@ -95,11 +106,10 @@ public sealed partial class CharacterEditor
                 else
                 {
                     variants.Remove(internalName);
+                    updatedOverlay = ReleaseHashes(updatedOverlay, internalName, entry);
                 }
 
-                return OverlayUpdate.Write(
-                    updatedOverlay with { Variants = variants },
-                    (Reset: (List<string>?)reset, StillOverrides: stillOverrides));
+                return Save(updatedOverlay with { Variants = variants }, reset, stillOverrides);
             },
             cancellationToken).ConfigureAwait(false);
 
@@ -120,6 +130,7 @@ public sealed partial class CharacterEditor
                     .FirstOrDefault(v => PathComparer.AreNamesEqual(v.InternalName, internalName))
                     ?.DisplayName ?? internalName,
                 Origin = VariantOrigin.Pack,
+                HashCount = outcome.Count,
                 Changed = true,
             };
         }
@@ -135,6 +146,7 @@ public sealed partial class CharacterEditor
             InternalName = internalName,
             DisplayName = variant.DisplayName,
             Origin = outcome.StillOverrides ? variant.Origin : VariantOrigin.Pack,
+            HashCount = outcome.Count,
             Changed = true,
         };
     }
@@ -176,21 +188,36 @@ public sealed partial class CharacterEditor
 
                 if (!variants.TryGetValue(internalName, out var entry))
                 {
-                    return OverlayUpdate.Keep(false);
+                    return OverlayUpdate.Keep((PackOverlay?)null);
+                }
+
+                var specified = Specified(entry);
+                foreach (var field in specified.Where(field => !keep.Contains(field) && IsPinned(entry, field)).ToList())
+                {
+                    specified.Remove(field);
+                    entry = Clear(entry, field);
+                }
+
+                entry = ForgetPins(entry, field => !keep.Contains(field));
+                if (!keep.Contains(OverlayFields.Hashes) && entry.PinnedHashes is not null)
+                {
+                    overlay = ReleaseHashes(overlay, internalName, entry);
+                    entry = entry with { PinnedHashes = null, RestoreMerge = null };
                 }
 
                 variants[internalName] = entry with
                 {
                     Locked = false,
                     LockedFields = keep.Count == 0 ? null : keep,
-                    SpecifiedFields = Specified(entry),
+                    SpecifiedFields = specified,
                 };
 
-                return OverlayUpdate.Write(overlay with { GameId = data.GameId, Variants = variants }, true);
+                var saved = overlay with { GameId = data.GameId, Variants = variants };
+                return OverlayUpdate.Write(saved, (PackOverlay?)saved);
             },
             cancellationToken).ConfigureAwait(false);
 
-        if (!unlocked)
+        if (unlocked is null)
         {
             return Unchanged(variant);
         }
@@ -207,9 +234,27 @@ public sealed partial class CharacterEditor
             DisplayName = variant.DisplayName,
             Origin = variant.Origin,
             Changed = true,
-            HashCount = variant.Hashes.Count,
+            HashCount = GameDataService.HashCount(data.Pack, internalName, unlocked),
         };
     }
+
+    /// <summary>A hand edit or an older writer can change the value without removing its marker.</summary>
+    private static bool IsPinned(OverlayVariant entry, string field) =>
+        entry.PinnedFields?.TryGetValue(field, out var pinned) == true
+        && JsonElement.DeepEquals(pinned, PackUpdatePlanner.FieldSnapshot(entry, field));
+
+    private static OverlayVariant ForgetPins(OverlayVariant entry, Func<string, bool> remove)
+    {
+        var kept = entry.PinnedFields?.Where(pair => !OverlayFields.IsKnown(pair.Key) || !remove(pair.Key))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+        return entry with { PinnedFields = kept is { Count: > 0 } ? kept : null };
+    }
+
+    private static bool HasCorrections(PackOverlay overlay, string name, OverlayVariant entry, HashSet<string> fields) =>
+        entry.Origin == VariantOrigin.Custom || entry.AdditionalData is { Count: > 0 }
+        || fields.Any(field => !IsPinned(entry, field))
+        || (overlay.Hashes?.Add ?? []).Any(row => PathComparer.AreNamesEqual(row.Variant, name) && !IsPinned(entry, row))
+        || (overlay.Hashes?.Remove ?? []).Any(row => PathComparer.AreNamesEqual(row.Variant, name));
 
     /// <summary>Whether the installed pack itself hides a variant. False when it has no such variant.</summary>
     private static bool PackHidden(GameData data, string internalName) =>

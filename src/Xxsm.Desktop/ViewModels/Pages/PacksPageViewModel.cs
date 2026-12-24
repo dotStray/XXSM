@@ -17,6 +17,7 @@ public sealed partial class PacksPageViewModel : PageViewModel, IRefreshablePage
     private readonly IStoragePicker _picker;
     private readonly Func<CancellationToken, Task> _reloadGames;
     private readonly Func<string, Task> _editInStudio;
+    private int _refreshNumber;
 
     /// <summary>Creates the page.</summary>
     public PacksPageViewModel(
@@ -93,6 +94,7 @@ public sealed partial class PacksPageViewModel : PageViewModel, IRefreshablePage
     [RelayCommand]
     public Task RefreshAsync()
     {
+        var refresh = ++_refreshNumber;
         IsBusy = true;
         BusyMessage = Text[nameof(Strings.Packs_Loading)];
         Notify();
@@ -106,19 +108,16 @@ public sealed partial class PacksPageViewModel : PageViewModel, IRefreshablePage
                     var catalog = await _packs.GetCatalogAsync(cancellationToken: ct)
                         .ConfigureAwait(true);
 
-                    _packUpdates.Recount(catalog);
-
-                    var expanded = Packs
-                        .Where(pack => pack.IsVersionsExpanded)
-                        .Select(pack => pack.GameId)
-                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                    Packs.Clear();
-                    Failures.Clear();
+                    var choices = new List<PackChoiceViewModel>();
 
                     foreach (var entry in catalog.Entries)
                     {
-                        Packs.Add(new PackChoiceViewModel(
+                        if (refresh != _refreshNumber)
+                        {
+                            return;
+                        }
+
+                        choices.Add(new PackChoiceViewModel(
                             entry,
                             Text,
                             await CountWithheldAsync(entry.GameId, ct).ConfigureAwait(true),
@@ -127,19 +126,35 @@ public sealed partial class PacksPageViewModel : PageViewModel, IRefreshablePage
                             (row, keep) => Track(KeepVersionAsync(row, keep)))
                         {
                             Icon = _icons.Installed(entry.GameId, entry.DisplayName),
-                            IsVersionsExpanded = expanded.Contains(entry.GameId),
                             HasWhatsNew = await HasWhatsNewAsync(entry, ct).ConfigureAwait(true),
                             Contents = await ContentsAsync(entry, ct).ConfigureAwait(true),
                         });
                     }
 
-                    CollectionItems.Append(Failures, catalog.Failures);
+                    if (refresh != _refreshNumber || ct.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    var expanded = Packs.Where(pack => pack.IsVersionsExpanded)
+                        .Select(pack => pack.GameId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    foreach (var choice in choices)
+                    {
+                        choice.IsVersionsExpanded = expanded.Contains(choice.GameId);
+                    }
+
+                    _packUpdates.Recount(catalog);
+                    CollectionItems.Replace(Packs, () => choices);
+                    CollectionItems.Replace(Failures, () => catalog.Failures);
                 }
                 finally
                 {
-                    IsBusy = false;
-                    BusyMessage = null;
-                    Notify();
+                    if (refresh == _refreshNumber)
+                    {
+                        IsBusy = false;
+                        BusyMessage = null;
+                        Notify();
+                    }
                 }
             },
             ActivationToken);

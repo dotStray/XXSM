@@ -17,7 +17,7 @@ public sealed class ModUpdater(
     private const string MetadataFolder = ".xxsm";
     private const string OriginalsFolder = "originals";
 
-    /// <summary>How long after XXSM added a mod a file can still be the author's own write.</summary>
+    /// <summary>How long after XXSM added or updated a mod a file can still be the author's own write.</summary>
     private static readonly TimeSpan InstallSlack = TimeSpan.FromMinutes(2);
     private readonly IModFileOperations _files = files;
     private readonly IGameBananaInstallSource _source = source;
@@ -187,6 +187,14 @@ public sealed class ModUpdater(
 
             try
             {
+                if (!string.IsNullOrWhiteSpace(plan.Config.Id) &&
+                    !string.Equals((await configs.ReadAsync(modFolder, cancellationToken).ConfigureAwait(false))?.Id,
+                        plan.Config.Id, StringComparison.Ordinal))
+                {
+                    throw new ModOperationException(
+                        $"The reviewed mod at '{PathDisplay.Show(modFolder)}' has changed. Nothing was replaced.", modFolder);
+                }
+
                 var deleted = await _files.DeleteAsync(modFolder, modsDirectory, cancellationToken).ConfigureAwait(false);
                 previous = deleted.Trash
                            ?? throw new ModOperationException("The previous version was not moved to the trash.", modFolder);
@@ -228,17 +236,21 @@ public sealed class ModUpdater(
         }
 
         var provenance = _source.ProvenanceOf(plan.Page, plan.File);
+        var folderId = plan.Config.Id;
 
         try
         {
-            await configs.UpdateAsync(
+            var saved = await configs.UpdateAsync(
                 installed.ToPath,
                 config => config with
                 {
                     Version = plan.NewVersion is { Length: > 0 } version ? version : config.Version,
+                    // Compare file write times against the filesystem clock, not the page check clock.
+                    DateUpdated = DateTimeOffset.UtcNow,
                     GameBanana = provenance with { LastChecked = _time.GetUtcNow() },
                 },
                 CancellationToken.None).ConfigureAwait(false);
+            folderId = saved.Id;
         }
         catch (ModOperationException ex)
         {
@@ -254,7 +266,10 @@ public sealed class ModUpdater(
             plan.Changes.Count(change => change.Kind == ModUpdateChangeKind.Added),
             plan.Changes.Count(change => change.Kind == ModUpdateChangeKind.Replaced),
             plan.Changes.Count(change => change.Kind == ModUpdateChangeKind.Removed),
-            carried);
+            carried)
+        {
+            FolderId = folderId,
+        };
 
         _logger.Information(
             "Updated {Path} to {Version} from GameBanana mod {ModId}; the previous version is in the trash at {Trash}",
@@ -282,18 +297,29 @@ public sealed class ModUpdater(
                 result.ModFolder);
         }
 
-        var current = await _files.DeleteAsync(result.ModFolder, modsDirectory, cancellationToken).ConfigureAwait(false);
+        var lookup = string.IsNullOrWhiteSpace(result.FolderId)
+            ? ModFolderLookup.FindMatchingAsync(result.ModFolder,
+                path => Task.FromResult(result.MatchesUnlabelledFolder(path)), cancellationToken)
+            : ModFolderLookup.FindAsync(result.ModFolder, result.FolderId,
+                (path, token) => configs.ReadAsync(path, token), cancellationToken);
+        var folder = await lookup.ConfigureAwait(false)
+            ?? throw new ModOperationException(
+                $"The updated mod at '{PathDisplay.Show(result.ModFolder)}' is no longer there. Nothing was undone.", result.ModFolder);
+        var previous = PathComparer.AreEqual(result.Previous.OriginalPath, result.ModFolder)
+            ? result.Previous with { OriginalPath = folder }
+            : result.Previous;
+        var current = await _files.DeleteAsync(folder, modsDirectory, cancellationToken).ConfigureAwait(false);
 
         try
         {
-            await _files.RestoreAsync(result.Previous, CancellationToken.None).ConfigureAwait(false);
+            await _files.RestoreAsync(previous, CancellationToken.None).ConfigureAwait(false);
         }
         catch (ModOperationException restoreFailed)
         {
             _logger.Warning(
                 restoreFailed,
                 "Could not put the previous version of {Path} back; restoring the updated version",
-                result.ModFolder);
+                folder);
 
             try
             {
@@ -305,14 +331,14 @@ public sealed class ModUpdater(
                     $"The previous version could not be put back ({restoreFailed.Message}), and neither could " +
                     $"the updated one ({backFailed.Message}). Both are in the trash: the previous version at " +
                     $"'{PathDisplay.Show(result.Previous.TrashedPath)}', the updated one at '{PathDisplay.Show(current.Trash!.TrashedPath)}'.",
-                    result.ModFolder,
+                    folder,
                     backFailed);
             }
 
             throw;
         }
 
-        _logger.Information("Undid the update of {Path}; the previous version is back", result.ModFolder);
+        _logger.Information("Undid the update of {Path}; the previous version is back", folder);
     }
 
     /// <summary>The archive: one already on the download list for this file, or a fresh download onto it.</summary>
@@ -445,11 +471,11 @@ public sealed class ModUpdater(
         return changes;
     }
 
-    /// <summary>Whether an <c>.ini</c> was written after XXSM added the mod, the only sign it was edited.</summary>
+    /// <summary>Whether an <c>.ini</c> was written after XXSM added or last updated the mod, the only sign it was edited.</summary>
     private static bool MayBeEdited(string path, ModConfig config) =>
         path.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)
-        && config.DateAdded is { } added
-        && File.GetLastWriteTimeUtc(path) > added.UtcDateTime + InstallSlack;
+        && (config.DateUpdated ?? config.DateAdded) is { } installed
+        && File.GetLastWriteTimeUtc(path) > installed.UtcDateTime + InstallSlack;
 
     /// <summary>Every file under a folder, keyed case-insensitively by its path with <c>/</c> separators.</summary>
     private static Dictionary<string, string> FilesIn(string folder, bool skipMetadata)

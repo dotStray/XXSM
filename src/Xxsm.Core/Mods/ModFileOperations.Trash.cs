@@ -8,9 +8,16 @@ public sealed partial class ModFileOperations
         string modFolder, string modsDirectory, CancellationToken cancellationToken = default)
     {
         var source = RequireDirectory(modFolder, "mod folder");
-        ArgumentException.ThrowIfNullOrWhiteSpace(modsDirectory);
+        var root = RequireDirectory(modsDirectory, "Mods folder");
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var trashed = await _trash.TrashAsync(source, ModsFolderLayout.TrashFallbackFor(modsDirectory), cancellationToken).ConfigureAwait(false);
+        if (!CanDeleteMod(source, root))
+        {
+            throw new ModOperationException(
+                $"'{PathDisplay.Show(source)}' is not a mod inside '{PathDisplay.Show(root)}', so it was left alone.", source);
+        }
+
+        var trashed = await _trash.TrashAsync(source, ModsFolderLayout.TrashFallbackFor(root), cancellationToken).ConfigureAwait(false);
 
         _logger.Information(
             "Deleted mod: {From} -> {To} (via {Method})",
@@ -27,6 +34,31 @@ public sealed partial class ModFileOperations
             Method = ModMoveMethod.Rename,
             Trash = trashed,
         };
+    }
+
+    /// <summary>Accepts loose mods, filed mods and spare copies, without traversing a linked character folder.</summary>
+    private static bool CanDeleteMod(string source, string root)
+    {
+        var parent = Path.GetDirectoryName(source);
+        if (parent is null || !UntrustedLocation.IsSameOrUnderExactly(root, parent))
+        {
+            return false;
+        }
+
+        var loose = PathComparer.AreSameOnDisk(parent, root);
+        if (!loose && (!PathComparer.AreSameOnDisk(Path.GetDirectoryName(parent), root)
+                       || ModsFolderLayout.IsReservedEntry(Path.GetFileName(parent))
+                       || new DirectoryInfo(parent).LinkTarget is not null))
+        {
+            return false;
+        }
+
+        if (ModsFolderLayout.IsReservedEntry(Path.GetFileName(source)))
+        {
+            return ModsFolderLeftovers.Examine(source)?.Kind == LeftoverKind.Spare;
+        }
+
+        return loose ? ModsFolderLayout.LooksLikeModFolder(source) : !ModsFolderLayout.LooksLikeModFolder(parent);
     }
 
     /// <inheritdoc />
